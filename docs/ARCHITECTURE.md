@@ -53,7 +53,7 @@ sequenceDiagram
 
 [RunnerProcess.cs](../desktop_clone/Session/RunnerProcess.cs) 只接受 `fishing_coastal`、`fishing_river` 和 `beachcombing`。代理串行处理命令，持有的子进程仍活动时拒绝下一次启动。每次启动分配请求 GUID 和独立的 `cache/stop-<request>.flag`。`CANCEL_START` 需匹配当前请求，防止迟到的取消影响后续任务。收到 PID 仅表示进程已启动，窗口连接和动作结果以快照为准。
 
-[runner.py](../tidekit/runner.py) 把任务映射到资源节点，保留上游节点名以兼容现有管线。[options.py](../tidekit/options.py) 将运行策略、按键和任务参数转换为节点覆盖，`close_game` 由调度器单独处理。每次运行按顺序执行可选进游、一个主任务和可选关游戏。主任务失败或停止时跳过后续节点。
+[runner.py](../tidekit/runner.py) 把任务映射到资源节点，保留上游节点名以兼容现有管线。[options.py](../tidekit/options.py) 将运行策略、按键和任务参数转换为节点覆盖。每次运行按顺序执行可选进游与一个主任务。主任务失败或停止时跳过后续节点。
 
 ```mermaid
 stateDiagram-v2

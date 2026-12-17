@@ -13,8 +13,6 @@ from tidekit.beach.coast_map import IslandCoastMap
 from tidekit.beach.patrol import BeachPatrol, Move
 from tidekit.beach.stats import BY_ID, BY_NAME, BeachLedger, HarvestReader
 from tidekit.beach.vision import BeachOnnxDetector, BeachStateClassifier, BeachVision
-from tidekit.vision.claim_assist import (CollectionAssistVision, HudFootprintsClaimState,
-                          find_hud_footprints_badge, maybe_claim_hud_footprints)
 from tidekit.core.client_config import parse_custom_param
 from tidekit.coastal.ai import analyze_pier_obstacle, get_coastal_segmenter
 from tidekit.coastal.vision import detect_ocean_side
@@ -464,8 +462,6 @@ class Checks:
         self.rt, self.owner, self.vision = runtime, owner, vision
         self.net = NetworkReconnectGuard.from_context(runtime.context, params=params)
         self.food = FoodVision() if not only and params.get('auto_eat', True) else None
-        self.claim = CollectionAssistVision() if not only and params.get('auto_claim_footprints') else None
-        self.badge = HudFootprintsClaimState()
         self.dialogue = DialogueDetector(vertical_scale_fn=lambda: runtime.capture_vertical_scale)
         self.returns = []
         self.last_catch_at = float('-inf')
@@ -574,17 +570,6 @@ class Checks:
                 if not dismiss_fishing_blocking_popup(rt, frame)[0] and hit and hit.kind != 'choice':
                     rt.press_key('skip', post_delay=.35)
                 return 'reset'
-        if (slot == 4 and self.claim and self.claim.ready
-                and time.monotonic() >= self.badge.cooldown_until and find_hud_footprints_badge(
-                    rt, frame, self.claim.badge_template) is not None):
-            owner.release()
-            result = maybe_claim_hud_footprints(rt, frame, self.claim, self.badge, adapter=owner.adapter)
-            if result.triggered:
-                if result.returned_to_hud:
-                    return 'reset'
-                self.stop_reason = '领取奖励后未返回主界面'
-                return 'stop'
-            return 'wait'
 
     def scan_anchor(self, frame):
         self.owner.release()
@@ -1009,7 +994,7 @@ class BeachcombingAction(CustomAction):
                             stats_tracker.flush(force=True)
                             status = 'reset'
                         next_check = now + .18
-                        slot = (slot+1) % 5
+                        slot = (slot+1) % 4
                         if status == 'stop' or rt.stopped:
                             final_status, stop_reason = checks.stop_status, checks.stop_reason
                             return False

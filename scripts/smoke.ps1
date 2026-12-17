@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 Push-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 try {
     & "$PSScriptRoot\build.ps1"
-    foreach ($test in '--test-config', '--test-raw-bridge', '--test-host-pipe', '--test-report', '--test-web') {
+    foreach ($test in '--test-config', '--test-raw-bridge', '--test-host-pipe', '--test-profile-isolation', '--test-report', '--test-web') {
         dotnet desktop_clone/bin/Release/net10.0-windows/win-x64/TideKit.dll $test
         if ($LASTEXITCODE -ne 0) { throw "Failed $test" }
         Write-Output "Passed $test"

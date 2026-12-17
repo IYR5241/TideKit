@@ -75,7 +75,6 @@ def load_options(path: Path | None = None):
 def overrides(cfg, task):
     runtime = cfg["runtime"]
     params = cfg["tasks"][task].copy()
-    params.pop("close_game")
     nodes = {
         ENTRIES[task]: params,
         "MaaPetit_FocusLost": {"mode": runtime["focus_lost"]},

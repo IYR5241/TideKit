@@ -34,11 +34,6 @@ import cv2
 import numpy as np
 from maa.custom_action import CustomAction
 
-from tidekit.vision.claim_assist import (
-    CollectionAssistVision,
-    HudFootprintsClaimState,
-    maybe_claim_hud_footprints,
-)
 from tidekit.core.client_config import parse_custom_param
 from tidekit.coastal.vision import (
     CoastalVision,
@@ -2259,13 +2254,10 @@ class RiverFishingAction(CustomAction):
         reel_timeout = max(6.0, min(30.0, float(params.get("reel_timeout", 15.0))))
         auto_eat = bool(params.get("auto_eat", True))
         record_harvest = bool(params.get("record_harvest", True)) and not patrol_only
-        auto_claim_footprints = bool(params.get("auto_claim_footprints", False)) and not patrol_only
         target_quality = normalize_fish_target_quality(params.get("target_quality", "all"))
         bank_offset_px = max(32.0, min(85.0, float(params.get("bank_offset_px", 50.0))))
         max_spot_casts = max(1, min(16, int(params.get("max_spot_casts", _MAX_CASTS_PER_STOP))))
 
-        footprints_vision = CollectionAssistVision() if auto_claim_footprints else None
-        footprints_state = HudFootprintsClaimState()
         network_guard = NetworkReconnectGuard.from_context(getattr(runtime, "context", context), params=params)
         live_dbg = _RiverLiveTelemetry()
         live_dbg.emit("session_start", patrol_only=patrol_only, target_quality=target_quality, bank_offset_px=bank_offset_px)
@@ -2332,7 +2324,6 @@ class RiverFishingAction(CustomAction):
                 return f"河鱼渔场环路跑图测试{ending}：处理轻微卡阻 {stalls} 次。"
             reason_tag = "" if ending == "已停止" else format_stop_reason_tag(stop_reason)
             eat_note_s = f"，自动进食 {eats} 次" if eats > 0 else ""
-            fp_note_s = f"，顺手领足迹 {footprints_state.total_claimed} 项" if footprints_state.total_claimed > 0 else ""
             harvest_str = format_harvest_summary(
                 harvest_counts,
                 catches,
@@ -2341,7 +2332,7 @@ class RiverFishingAction(CustomAction):
             harvest_note = f"；渔获统计：{harvest_str}" if harvest_str else ""
             return (
                 f"河鱼渔场巡逻自动钓鱼{ending}{reason_tag}：共抛竿 {casts} 次，单次短按收获 {catches} 条"
-                f"{eat_note_s}{fp_note_s}{harvest_note}。"
+                f"{eat_note_s}{harvest_note}。"
             )
 
         quality_note = {
@@ -2350,16 +2341,11 @@ class RiverFishingAction(CustomAction):
             "gold_only": " + 仅钓金边鱼影",
         }.get(target_quality, "")
         eat_note = " + 零饥饿自动吃食物" if (not patrol_only and auto_eat and food_vision.ready) else ""
-        fp_note = (
-            " + 自动领足迹"
-            if (auto_claim_footprints and footprints_vision is not None and footprints_vision.ready)
-            else ""
-        )
         if patrol_only:
             runtime.log("开始河鱼渔场内圈环路跑图测试（仅绕圈循迹，不切鱼竿、不钓鱼）……")
         else:
             runtime.log(
-                f"开始河鱼渔场巡逻自动钓鱼（{stop_policy.startup_target_note()}，内圈闭合环路 + 停步清鱼 + 咬钩单次短按收竿{quality_note}{eat_note}{fp_note}）……"
+                f"开始河鱼渔场巡逻自动钓鱼（{stop_policy.startup_target_note()}，内圈闭合环路 + 停步清鱼 + 咬钩单次短按收竿{quality_note}{eat_note}）……"
             )
 
         try:
@@ -2407,17 +2393,6 @@ class RiverFishingAction(CustomAction):
                     if not ensure_fishing_rod_equipped(runtime, adapter, fishing_vision, frame=init_frame):
                         return False
                     init_frame = runtime.capture()
-                if auto_claim_footprints and footprints_vision is not None and not runtime.stopped:
-                    fp_res = maybe_claim_hud_footprints(
-                        runtime,
-                        init_frame,
-                        footprints_vision,
-                        footprints_state,
-                        adapter=adapter,
-                        now_fn=task_time.monotonic,
-                    )
-                    if fp_res.triggered and not runtime.stopped:
-                        init_frame = runtime.capture()
 
                 can_cont, eat_inc, init_frame = self._ensure_stamina(
                     runtime,
@@ -3666,22 +3641,6 @@ class RiverFishingAction(CustomAction):
                                                 escaped=escaped,
                                                 timeouts=misses,
                                             )
-                                        if (
-                                            auto_claim_footprints
-                                            and footprints_vision is not None
-                                            and not runtime.stopped
-                                        ):
-                                            idle_chk = runtime.capture()
-                                            fp_res = maybe_claim_hud_footprints(
-                                                runtime,
-                                                idle_chk,
-                                                footprints_vision,
-                                                footprints_state,
-                                                adapter=adapter,
-                                                now_fn=task_time.monotonic,
-                                            )
-                                            if fp_res.triggered and not runtime.stopped:
-                                                self._pitch_to_top_down(runtime, adapter, steps=5, dy_step=200)
                                     elif outcome == "cast_rejected":
                                         casts = max(0, casts - 1)
                                         stop_rejected_xy.append((target_fish.cx, target_fish.cy))

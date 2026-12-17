@@ -37,7 +37,6 @@
   "resource/image/rhythm/host_w_in.png": null,
   "resource/image/rhythm/host_w_on.png": null,
   "resource/image/ui/close_x.png": null,
-  "resource/image/ui/gift_badge.png": null,
   "resource/model/beach/beach_det.meta.json": null,
   "resource/model/beach/beach_det.onnx": "01c896dfd3885a4ef1b639be056482cc4ae9740a7ad2afa4f9f2b6ec9f597f91",
   "resource/model/beach/beach_env_profiles.json": null,

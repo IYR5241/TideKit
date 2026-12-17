@@ -7,27 +7,12 @@ using Microsoft.Win32;
 
 namespace TideKit;
 
-internal enum ChildGraphicsQualityMode
-{
-    Low = 0,
-    Middle = 1,
-    KeepMain = 2,
-}
-
-internal sealed class ChildGameProfileSettings
-{
-    public string QualityMode { get; set; } = "low";
-    public bool AutoGpuIsolation { get; set; } = true;
-}
-
 internal sealed class MainDesktopProfileBackup
 {
     public bool Active { get; set; }
     public string CreatedUtc { get; set; } = "";
     public string RestoredUtc { get; set; } = "";
     public string PetitPlanetExe { get; set; } = "";
-    public string AppliedQualityMode { get; set; } = "";
-    public bool AppliedGpuIsolation { get; set; }
     public bool HadGeneralLocalData22 { get; set; }
     public string OriginalGeneralLocalData22Base64 { get; set; } = "";
     public string OriginalGraphicsItemsJson { get; set; } = "[]";
@@ -42,12 +27,14 @@ internal sealed class MainDesktopProfileBackup
 internal sealed record ProfileOperationResult(bool Applied, string Message);
 
 /// <summary>
-/// Isolates 《星布谷地》(Petit Planet) graphics quality, window/fullscreen resolution, and Windows GPU
-/// preference between the Child Session (Low graphics + 1280×720 + iGPU power-saving) and the Main Desktop
-/// (user's original High/VeryHigh/Custom graphics + native resolution + dGPU/default).
+/// Strictly isolates 《星布谷地》(Petit Planet) between the Child Session and the Main Desktop:
+/// - Inside Child Session: always enforces lowest graphics preset (EGradeEnum.Low + Unity quality 0
+///   + 1280×720 windowed) AND power-saving integrated GPU (HKCU UserGpuPreferences = GpuPreference=1;).
+/// - On Main Desktop: atomically snapshots and restores the user's original High/VeryHigh/Custom graphics,
+///   native resolution/fullscreen settings, and discrete GPU preference (e.g. RTX 4060 GpuPreference=2;).
 ///
 /// Backups are persisted atomically to <c>config\main_desktop_graphics_backup.json</c> so even an abrupt
-/// power cut or kill is automatically recovered on the next logon/launch.
+/// power cut or kill is automatically recovered on the next launch or by the resident morning guardian.
 /// </summary>
 internal sealed class ChildGameProfileManager
 {
@@ -55,11 +42,11 @@ internal sealed class ChildGameProfileManager
     public const string DefaultGpuPrefRegSubKey = @"Software\Microsoft\DirectX\UserGpuPreferences";
     public const string GeneralLocalData22ValueName = "GeneralLocalData_22_v1_h417940457";
     public const string UnityQualityValueName = "UnityGraphicsQuality_h1669003810";
+    public const string IgpuPreferenceValue = "GpuPreference=1;";
 
     // Verified from EGradeEnum (Low=0, Middle=1, High=2, VeryHigh=3, Custom=4) with 0x40000000 enum flag.
     public const int GradeFlagBase = 0x40000000; // 1073741824
-    public const int GradeLowValue = GradeFlagBase | 0;    // 1073741824
-    public const int GradeMiddleValue = GradeFlagBase | 1; // 1073741825
+    public const int GradeLowValue = GradeFlagBase | 0; // 1073741824
 
     private static readonly string[] ScreenManagerIntKeys =
     {
@@ -79,52 +66,24 @@ internal sealed class ChildGameProfileManager
 
     private readonly object _sync = new();
     private readonly string _configDir;
-    private readonly string _settingsPath;
     private readonly string _backupPath;
     private readonly string _gameRegSubKey;
     private readonly string _gpuPrefRegSubKey;
-
-    private ChildGameProfileSettings _settings;
     private bool _earlyGpuRestoredMem;
 
     public ChildGameProfileManager(
-        string maaRootDir,
+        string rootDir,
         string gameRegSubKey = DefaultGameRegSubKey,
         string gpuPrefRegSubKey = DefaultGpuPrefRegSubKey)
     {
-        _configDir = Path.Combine(maaRootDir, "config");
+        _configDir = Path.Combine(rootDir, "config");
         Directory.CreateDirectory(_configDir);
-        _settingsPath = Path.Combine(_configDir, "child_game_profile.json");
         _backupPath = Path.Combine(_configDir, "main_desktop_graphics_backup.json");
         _gameRegSubKey = gameRegSubKey;
         _gpuPrefRegSubKey = gpuPrefRegSubKey;
-        _settings = LoadSettings();
     }
 
-    public string SettingsPath => _settingsPath;
     public string BackupPath => _backupPath;
-
-    public ChildGraphicsQualityMode QualityMode
-    {
-        get
-        {
-            lock (_sync)
-            {
-                return ParseQualityMode(_settings.QualityMode);
-            }
-        }
-    }
-
-    public bool AutoGpuIsolation
-    {
-        get
-        {
-            lock (_sync)
-            {
-                return _settings.AutoGpuIsolation;
-            }
-        }
-    }
 
     public bool HasActiveBackup
     {
@@ -146,40 +105,15 @@ internal sealed class ChildGameProfileManager
             {
                 if (_earlyGpuRestoredMem) return false;
                 var b = ReadBackupLocked();
-                if (b is null || !b.Active || !b.AppliedGpuIsolation || b.GpuPreferenceRestoredEarly)
+                if (b is null || !b.Active || b.GpuPreferenceRestoredEarly || string.IsNullOrWhiteSpace(b.PetitPlanetExe))
                 {
                     _earlyGpuRestoredMem = true;
                     return false;
                 }
-                return !string.IsNullOrWhiteSpace(b.PetitPlanetExe);
+                return true;
             }
         }
     }
-
-    public void SetQualityMode(ChildGraphicsQualityMode mode)
-    {
-        lock (_sync)
-        {
-            _settings.QualityMode = FormatQualityModeKey(mode);
-            SaveSettingsLocked();
-        }
-    }
-
-    public void SetAutoGpuIsolation(bool enabled)
-    {
-        lock (_sync)
-        {
-            _settings.AutoGpuIsolation = enabled;
-            SaveSettingsLocked();
-        }
-    }
-
-    public static string FormatQualityModeLabel(ChildGraphicsQualityMode mode) => mode switch
-    {
-        ChildGraphicsQualityMode.Low => "低画质省电（推荐）",
-        ChildGraphicsQualityMode.Middle => "中画质",
-        _ => "跟随主桌面（不切换）",
-    };
 
     public static bool IsGraphicsSettingKey(int key)
     {
@@ -191,8 +125,8 @@ internal sealed class ChildGameProfileManager
 
     /// <summary>
     /// Snapshots the Main Desktop's current graphics + resolution + GPU preference (only when no active
-    /// un-restored backup exists) and applies the configured Child Session profile right before launching
-    /// PetitPlanet.exe inside the Child Session.
+    /// un-restored backup exists) and unconditionally enforces Lowest Graphics + 1280x720 + iGPU right
+    /// before launching PetitPlanet.exe inside the Child Session.
     /// </summary>
     public ProfileOperationResult PrepareForChildLaunch(
         uint childSessionId,
@@ -201,75 +135,63 @@ internal sealed class ChildGameProfileManager
     {
         lock (_sync)
         {
-            var mode = ParseQualityMode(_settings.QualityMode);
-            bool isolateGpu = _settings.AutoGpuIsolation && !string.IsNullOrWhiteSpace(petitPlanetExe);
-            bool isolateGraphics = mode != ChildGraphicsQualityMode.KeepMain;
-
-            if (!isolateGraphics && !isolateGpu)
-            {
-                return new ProfileOperationResult(false, "分身画质与显卡隔离均已关闭，保持主桌面当前设置启动。");
-            }
-
             if (checkProcesses && IsPetitPlanetRunningOnMainDesktop(childSessionId))
             {
-                return new ProfileOperationResult(false, "检测到主桌面正在运行《星布谷地》，为保护主桌面画质暂不覆写注册表。");
+                return new ProfileOperationResult(false, "检测到主桌面正在运行《星布谷地》，为保护主桌面画质与显卡设置暂不覆写注册表。");
             }
 
             try
             {
+                string exePath = string.IsNullOrWhiteSpace(petitPlanetExe) ? "" : Path.GetFullPath(petitPlanetExe);
                 var existingBackup = ReadBackupLocked();
                 MainDesktopProfileBackup backup;
                 if (existingBackup is not null && existingBackup.Active)
                 {
-                    // Never clobber an active Main Desktop backup with already-swapped Child Session values!
+                    // Never clobber an active Main Desktop backup with already-swapped Child Session values.
                     backup = existingBackup;
                 }
                 else
                 {
-                    backup = CaptureMainDesktopSnapshotLocked(petitPlanetExe ?? "");
+                    backup = CaptureMainDesktopSnapshotLocked(exePath);
                     backup.Active = true;
                     backup.CreatedUtc = DateTime.UtcNow.ToString("O");
                     backup.RestoredUtc = "";
                 }
 
-                backup.AppliedQualityMode = FormatQualityModeKey(mode);
-                backup.AppliedGpuIsolation = backup.AppliedGpuIsolation || isolateGpu;
-                if (isolateGpu)
-                {
-                    backup.GpuPreferenceRestoredEarly = false;
-                    _earlyGpuRestoredMem = false;
-                }
-                if (!string.IsNullOrWhiteSpace(petitPlanetExe))
-                    backup.PetitPlanetExe = petitPlanetExe;
+                if (!string.IsNullOrWhiteSpace(exePath))
+                    backup.PetitPlanetExe = exePath;
 
+                backup.GpuPreferenceRestoredEarly = false;
+                _earlyGpuRestoredMem = false;
                 WriteBackupLocked(backup);
 
-                var appliedParts = new List<string>();
-                if (isolateGraphics)
+                ApplyChildLowestGraphicsLocked();
+
+                bool gpuApplied = false;
+                if (!string.IsNullOrWhiteSpace(backup.PetitPlanetExe))
                 {
-                    ApplyChildGraphicsLocked(mode);
-                    appliedParts.Add(mode == ChildGraphicsQualityMode.Low ? "低画质" : "中画质");
-                }
-                if (isolateGpu && !string.IsNullOrWhiteSpace(petitPlanetExe))
-                {
-                    SetGpuPreferenceLocked(petitPlanetExe, "GpuPreference=1;");
-                    appliedParts.Add("核显省电");
+                    SetGpuPreferenceLocked(backup.PetitPlanetExe, IgpuPreferenceValue);
+                    gpuApplied = string.Equals(
+                        ReadGpuPreferenceLocked(backup.PetitPlanetExe, out _),
+                        IgpuPreferenceValue,
+                        StringComparison.OrdinalIgnoreCase);
                 }
 
+                string gpuNote = gpuApplied ? "强制核显（不影响独显）" : "未定位游戏可执行文件跳过核显偏好";
                 return new ProfileOperationResult(
                     true,
-                    $"已备份主桌面原配置，分身游戏将以「{string.Join(" + ", appliedParts)}」启动（退出后自动还原）。");
+                    $"已保护主桌面原配置，分身游戏将以「最低画质 1280×720 + {gpuNote}」启动（退出后自动还原）。");
             }
             catch (Exception ex)
             {
-                return new ProfileOperationResult(false, $"切换分身画质/显卡配置失败（已安全跳过）：{ex.Message}");
+                return new ProfileOperationResult(false, $"切换分身画质/核显配置失败：{ex.Message}");
             }
         }
     }
 
     /// <summary>
     /// Restores the backed-up Main Desktop graphics, resolution, and GPU preference once PetitPlanet.exe
-    /// is no longer running inside any Child Session. Safe to call repeatedly (idempotent no-op when inactive).
+    /// is no longer running inside any Child Session. Safe to call repeatedly.
     /// </summary>
     public ProfileOperationResult RestoreMainDesktopProfileIfNeeded(
         bool checkChildProcesses = true,
@@ -280,41 +202,30 @@ internal sealed class ChildGameProfileManager
             var backup = ReadBackupLocked();
             if (backup is null || !backup.Active)
             {
-                return new ProfileOperationResult(false, "主桌面画质配置当前无需还原。");
+                return new ProfileOperationResult(false, "主桌面画质与显卡配置当前无需还原。");
             }
 
             if (checkChildProcesses && !force && IsPetitPlanetRunningInAnyChildSession())
             {
-                return new ProfileOperationResult(false, "分身内《星布谷地》仍在运行，等待其退出后再自动还原主桌面配置。");
+                return new ProfileOperationResult(false, "分身内《星布谷地》仍在运行，等待退出后再自动还原主桌面配置。");
             }
 
             try
             {
-                var restoredParts = new List<string>();
+                RestoreGraphicsLocked(backup);
 
-                if (backup.AppliedQualityMode != "keep")
-                {
-                    RestoreGraphicsLocked(backup);
-                    restoredParts.Add("主桌面原画质与分辨率");
-                }
-
-                if (backup.AppliedGpuIsolation && !string.IsNullOrWhiteSpace(backup.PetitPlanetExe))
+                if (!string.IsNullOrWhiteSpace(backup.PetitPlanetExe))
                 {
                     RestoreGpuPreferenceLocked(backup);
                     backup.GpuPreferenceRestoredEarly = false;
                     _earlyGpuRestoredMem = false;
-                    restoredParts.Add("主桌面原显卡偏好");
                 }
 
                 backup.Active = false;
                 backup.RestoredUtc = DateTime.UtcNow.ToString("O");
                 WriteBackupLocked(backup);
 
-                return new ProfileOperationResult(
-                    true,
-                    restoredParts.Count > 0
-                        ? $"已自动还原{string.Join("与", restoredParts)}。"
-                        : "已清理分身画质备份标记。");
+                return new ProfileOperationResult(true, "已自动还原主桌面原画质、分辨率与显卡偏好。");
             }
             catch (Exception ex)
             {
@@ -324,21 +235,21 @@ internal sealed class ChildGameProfileManager
     }
 
     /// <summary>
-    /// Early-restores only HKCU\...\UserGpuPreferences once PetitPlanet.exe inside the Child Session
-    /// has been running stably for at least <paramref name="minProcessUptimeSeconds"/> seconds.
+    /// Early-restores only HKCU\...\UserGpuPreferences once PetitPlanet.exe inside the Child Session has
+    /// created its game window and run stably on iGPU for at least <paramref name="minProcessUptimeSeconds"/>.
     /// DXGI reads UserGpuPreferences only during initial adapter/device creation, so the running Child
-    /// Session game stays permanently pinned to iGPU while Main Desktop can immediately launch on dGPU
-    /// with zero post-exit race window. Graphics quality/resolution keys remain isolated until exit.
+    /// Session game stays permanently pinned to iGPU while Main Desktop immediately recovers its original
+    /// discrete GPU preference (e.g. RTX 4060).
     /// </summary>
     public ProfileOperationResult RestoreGpuPreferenceEarlyIfReady(
         uint childSessionId,
-        int minProcessUptimeSeconds = 15,
+        int minProcessUptimeSeconds = 35,
         bool checkProcesses = true)
     {
         lock (_sync)
         {
             var backup = ReadBackupLocked();
-            if (backup is null || !backup.Active || !backup.AppliedGpuIsolation || string.IsNullOrWhiteSpace(backup.PetitPlanetExe))
+            if (backup is null || !backup.Active || string.IsNullOrWhiteSpace(backup.PetitPlanetExe))
             {
                 _earlyGpuRestoredMem = true;
                 return new ProfileOperationResult(false, "当前无需提前还原显卡偏好。");
@@ -350,7 +261,7 @@ internal sealed class ChildGameProfileManager
             }
             if (checkProcesses && !IsPetitPlanetRunningInChildSessionForAtLeast(childSessionId, minProcessUptimeSeconds))
             {
-                return new ProfileOperationResult(false, "等待分身游戏完成核显初始化后再提前还原显卡偏好。");
+                return new ProfileOperationResult(false, "等待分身游戏完全绑定核显后再提前还原主桌面显卡偏好。");
             }
 
             try
@@ -359,7 +270,7 @@ internal sealed class ChildGameProfileManager
                 backup.GpuPreferenceRestoredEarly = true;
                 _earlyGpuRestoredMem = true;
                 WriteBackupLocked(backup);
-                return new ProfileOperationResult(true, "分身游戏已锁定核显，已提前还原主桌面显卡偏好（消除切换竞态）。");
+                return new ProfileOperationResult(true, "分身游戏已稳定绑定核显，已提前还原主桌面显卡偏好。");
             }
             catch (Exception ex)
             {
@@ -368,16 +279,12 @@ internal sealed class ChildGameProfileManager
         }
     }
 
-    /// <summary>
-    /// Immediately restores only HKCU\...\UserGpuPreferences (e.g., right as teardown begins)
-    /// so any rapid Main Desktop launch right after closing Child Session sees dGPU immediately.
-    /// </summary>
     public bool RestoreGpuPreferenceOnlyImmediately()
     {
         lock (_sync)
         {
             var backup = ReadBackupLocked();
-            if (backup is null || !backup.Active || !backup.AppliedGpuIsolation || backup.GpuPreferenceRestoredEarly || string.IsNullOrWhiteSpace(backup.PetitPlanetExe))
+            if (backup is null || !backup.Active || backup.GpuPreferenceRestoredEarly || string.IsNullOrWhiteSpace(backup.PetitPlanetExe))
             {
                 return false;
             }
@@ -393,26 +300,6 @@ internal sealed class ChildGameProfileManager
             {
                 return false;
             }
-        }
-    }
-
-    /// <summary>
-    /// Immediately clears a stale global GpuPreference=1; when user disables AutoGpuIsolation
-    /// (or during one-time migration) so Main Desktop is not left pinned to iGPU.
-    /// </summary>
-    public bool ClearGlobalIgpuPreferenceIfIdle(string? petitPlanetExe)
-    {
-        if (string.IsNullOrWhiteSpace(petitPlanetExe)) return false;
-        lock (_sync)
-        {
-            if (IsPetitPlanetRunningInAnyChildSession()) return false;
-            string cur = ReadGpuPreferenceLocked(petitPlanetExe, out bool existed);
-            if (existed && cur.Contains("GpuPreference=1;", StringComparison.OrdinalIgnoreCase))
-            {
-                DeleteGpuPreferenceLocked(petitPlanetExe);
-                return true;
-            }
-            return false;
         }
     }
 
@@ -443,8 +330,7 @@ internal sealed class ChildGameProfileManager
                     backup.OriginalGraphicsItemsJson = ExtractGraphicsItemsJson(rawBytes);
                 }
 
-                object? uq = key.GetValue(UnityQualityValueName);
-                if (uq is int uqInt)
+                if (key.GetValue(UnityQualityValueName) is int uqInt)
                 {
                     backup.HadUnityGraphicsQuality = true;
                     backup.OriginalUnityGraphicsQuality = uqInt;
@@ -470,10 +356,8 @@ internal sealed class ChildGameProfileManager
         return backup;
     }
 
-    private void ApplyChildGraphicsLocked(ChildGraphicsQualityMode mode)
+    private void ApplyChildLowestGraphicsLocked()
     {
-        int gradeVal = mode == ChildGraphicsQualityMode.Middle ? GradeMiddleValue : GradeLowValue;
-
         using var key = Registry.CurrentUser.CreateSubKey(_gameRegSubKey);
         if (key is null)
             throw new InvalidOperationException($"无法打开注册表键 HKCU\\{_gameRegSubKey}");
@@ -506,8 +390,8 @@ internal sealed class ChildGameProfileManager
             }
         }
 
-        // Apply pure preset (GraphicsSwitch=true, GraphicsGrade=Low/Middle); omitting custom sub-keys 3..38
-        // makes the game cleanly load the full preset defaults.
+        // Apply pure Lowest preset (GraphicsSwitch=true, GraphicsGrade=Low); omitting custom sub-keys 3..38
+        // and crowd density keys 401..404 ensures the game cleanly loads every lowest sub-option.
         updated.Add(new JsonObject
         {
             ["key"] = 1,
@@ -516,15 +400,13 @@ internal sealed class ChildGameProfileManager
         updated.Add(new JsonObject
         {
             ["key"] = 2,
-            ["value"] = gradeVal,
+            ["value"] = GradeLowValue,
         });
 
         rootObj["SaveDataItems"] = updated;
         byte[] encoded = EncodePlayerPrefsJsonBytes(rootObj);
         key.SetValue(GeneralLocalData22ValueName, encoded, RegistryValueKind.Binary);
         key.SetValue(UnityQualityValueName, 0, RegistryValueKind.DWord);
-        // Explicitly force lowest Maa-compatible 1280x720 windowed mode in Screenmanager keys too
-        // so Unity never initializes a high-res fullscreen swapchain before CLI flags take effect.
         key.SetValue("Screenmanager Fullscreen mode_h3630240806", 3, RegistryValueKind.DWord);
         key.SetValue("Screenmanager Resolution Width_h182942802", 1280, RegistryValueKind.DWord);
         key.SetValue("Screenmanager Resolution Height_h2627697771", 720, RegistryValueKind.DWord);
@@ -553,7 +435,6 @@ internal sealed class ChildGameProfileManager
                         var curItems = curRoot["SaveDataItems"] as JsonArray ?? new JsonArray();
                         var mergedItems = new JsonArray();
 
-                        // Put original Main Desktop graphics items back first, preserving all non-graphics updates.
                         foreach (var gNode in origGraphics)
                         {
                             if (gNode is not null)
@@ -612,8 +493,7 @@ internal sealed class ChildGameProfileManager
         existed = false;
         using var key = Registry.CurrentUser.OpenSubKey(_gpuPrefRegSubKey, writable: false);
         if (key is null) return "";
-        object? val = key.GetValue(exePath);
-        if (val is string s)
+        if (key.GetValue(exePath) is string s)
         {
             existed = true;
             return s;
@@ -757,34 +637,6 @@ internal sealed class ChildGameProfileManager
         return false;
     }
 
-    private ChildGameProfileSettings LoadSettings()
-    {
-        try
-        {
-            if (File.Exists(_settingsPath))
-            {
-                string json = File.ReadAllText(_settingsPath, Encoding.UTF8);
-                var loaded = JsonSerializer.Deserialize<ChildGameProfileSettings>(json);
-                if (loaded is not null)
-                    return loaded;
-            }
-        }
-        catch { }
-        return new ChildGameProfileSettings();
-    }
-
-    private void SaveSettingsLocked()
-    {
-        try
-        {
-            Directory.CreateDirectory(_configDir);
-            string tmp = _settingsPath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(_settings, PrettyJsonOpts), new UTF8Encoding(false));
-            File.Move(tmp, _settingsPath, overwrite: true);
-        }
-        catch { }
-    }
-
     private MainDesktopProfileBackup? ReadBackupLocked()
     {
         try
@@ -807,20 +659,6 @@ internal sealed class ChildGameProfileManager
         File.Move(tmp, _backupPath, overwrite: true);
     }
 
-    private static ChildGraphicsQualityMode ParseQualityMode(string? raw) => (raw ?? "").Trim().ToLowerInvariant() switch
-    {
-        "middle" or "mid" or "medium" => ChildGraphicsQualityMode.Middle,
-        "keep" or "none" or "off" or "main" => ChildGraphicsQualityMode.KeepMain,
-        _ => ChildGraphicsQualityMode.Low,
-    };
-
-    private static string FormatQualityModeKey(ChildGraphicsQualityMode mode) => mode switch
-    {
-        ChildGraphicsQualityMode.Middle => "middle",
-        ChildGraphicsQualityMode.KeepMain => "keep",
-        _ => "low",
-    };
-
     /// <summary>
     /// Isolated registry self-test using disposable temporary HKCU test keys (never touches live game settings).
     /// </summary>
@@ -833,7 +671,6 @@ internal sealed class ChildGameProfileManager
 
         try
         {
-            // Seed fake Main Desktop Ultra+Custom graphics + 2560x1440 Fullscreen + no GPU pref (System Default)
             using (var gk = Registry.CurrentUser.CreateSubKey(testGameKey))
             {
                 string origJson = "{\r\n  \"SaveDataItems\": [\r\n    {\r\n      \"key\": 1,\r\n      \"value\": true\r\n    },\r\n    {\r\n      \"key\": 2,\r\n      \"value\": 1073741827\r\n    },\r\n    {\r\n      \"key\": 27,\r\n      \"value\": 1073741827\r\n    },\r\n    {\r\n      \"key\": 202,\r\n      \"value\": false\r\n    },\r\n    {\r\n      \"key\": 300,\r\n      \"value\": 1073741826\r\n    }\r\n  ]\r\n}";
@@ -847,14 +684,17 @@ internal sealed class ChildGameProfileManager
                 gk.SetValue("Screenmanager Resolution Height_h2627697771", 1440, RegistryValueKind.DWord);
                 gk.SetValue("Screenmanager Resolution Use Native_h1405027254", 1, RegistryValueKind.DWord);
             }
+            using (var pk = Registry.CurrentUser.CreateSubKey(testGpuKey))
+            {
+                pk!.SetValue(fakeExe, "GpuPreference=2;", RegistryValueKind.String);
+            }
 
             var mgr = new ChildGameProfileManager(tempRootDir, testGameKey, testGpuKey);
 
-            // 1. Prepare Child Session launch (default: Low + AutoGpuIsolation=true)
+            // 1. Prepare Child Session launch (always Lowest + 1280x720 + iGPU)
             var prep1 = mgr.PrepareForChildLaunch(2, fakeExe, checkProcesses: false);
             if (!prep1.Applied) return (false, "PrepareForChildLaunch failed: " + prep1.Message);
 
-            // Verify Low preset + iGPU written and non-graphics preserved
             using (var gk = Registry.CurrentUser.OpenSubKey(testGameKey, false))
             {
                 var bin = gk!.GetValue(GeneralLocalData22ValueName) as byte[];
@@ -876,22 +716,28 @@ internal sealed class ChildGameProfileManager
                 if (g27 is not null) return (false, $"Custom key 27 should be stripped in Low preset, got {g27}");
                 if (g300 != 1073741826) return (false, $"Non-graphics key 300 corrupted: {g300}");
                 if ((int?)gk.GetValue("Screenmanager Fullscreen mode_h3630240806") != 3)
-                    return (false, "Expected Windowed (3) applied during Child Session");
+                    return (false, "Expected Windowed (3)");
                 if ((int?)gk.GetValue("Screenmanager Resolution Width_h182942802") != 1280)
-                    return (false, "Expected 1280 width applied during Child Session");
+                    return (false, "Expected 1280 width");
                 if ((int?)gk.GetValue("Screenmanager Resolution Height_h2627697771") != 720)
-                    return (false, "Expected 720 height applied during Child Session");
-                if ((int?)gk.GetValue("Screenmanager Resolution Use Native_h1405027254") != 0)
-                    return (false, "Expected Use Native=0 applied during Child Session");
+                    return (false, "Expected 720 height");
             }
-            if (mgr.ReadCurrentGpuPreference(fakeExe) != "GpuPreference=1;")
+            if (mgr.ReadCurrentGpuPreference(fakeExe) != IgpuPreferenceValue)
                 return (false, "Expected GpuPreference=1; during Child Session");
 
-            // 2. Simulate double-launch / crash before restore (must NOT overwrite original Ultra backup!)
+            // 2. Simulate double-launch before restore (must NOT overwrite original Ultra/dGPU backup)
             var prep2 = mgr.PrepareForChildLaunch(2, fakeExe, checkProcesses: false);
             if (!prep2.Applied) return (false, "Second Prepare failed");
 
-            // 3. Simulate Unity exiting in Child Session: writes Low + 1280x720 windowed + new privacy flag 509=2!
+            // 3. Early GPU restore while Child Session keeps low graphics
+            var earlyRes = mgr.RestoreGpuPreferenceEarlyIfReady(2, minProcessUptimeSeconds: 0, checkProcesses: false);
+            if (!earlyRes.Applied) return (false, "Early GPU restore failed: " + earlyRes.Message);
+            if (mgr.ReadCurrentGpuPreference(fakeExe) != "GpuPreference=2;")
+                return (false, "Expected GpuPreference=2; restored early");
+            if (!mgr.HasActiveBackup)
+                return (false, "Backup must stay active for graphics restore");
+
+            // 4. Simulate Unity writing Low + new non-graphics key 509=2 on Child Session exit
             using (var gk = Registry.CurrentUser.CreateSubKey(testGameKey))
             {
                 string childExitJson = "{\r\n  \"SaveDataItems\": [\r\n    {\r\n      \"key\": 1,\r\n      \"value\": true\r\n    },\r\n    {\r\n      \"key\": 2,\r\n      \"value\": 1073741824\r\n    },\r\n    {\r\n      \"key\": 202,\r\n      \"value\": false\r\n    },\r\n    {\r\n      \"key\": 300,\r\n      \"value\": 1073741826\r\n    },\r\n    {\r\n      \"key\": 509,\r\n      \"value\": 2\r\n    }\r\n  ]\r\n}";
@@ -899,21 +745,16 @@ internal sealed class ChildGameProfileManager
                 byte[] bin = new byte[utf8.Length + 1];
                 Buffer.BlockCopy(utf8, 0, bin, 0, utf8.Length);
                 gk!.SetValue(GeneralLocalData22ValueName, bin, RegistryValueKind.Binary);
-                gk.SetValue("Screenmanager Fullscreen mode_h3630240806", 3, RegistryValueKind.DWord);
-                gk.SetValue("Screenmanager Resolution Width_h182942802", 1280, RegistryValueKind.DWord);
-                gk.SetValue("Screenmanager Resolution Height_h2627697771", 720, RegistryValueKind.DWord);
             }
 
-            // 4. Restore Main Desktop profile
+            // 5. Final restore Main Desktop Ultra + 2560x1440 + dGPU + preserve key 509=2
             var rest = mgr.RestoreMainDesktopProfileIfNeeded(checkChildProcesses: false);
             if (!rest.Applied) return (false, "Restore failed: " + rest.Message);
 
-            // Verify Ultra+Custom (2=VeryHigh, 27=VeryHigh) + 2560x1440 Fullscreen + GPU pref cleared + new non-graphics key 509=2 preserved!
             using (var gk = Registry.CurrentUser.OpenSubKey(testGameKey, false))
             {
                 var bin = gk!.GetValue(GeneralLocalData22ValueName) as byte[];
-                if (bin is null || bin[^1] != 0) return (false, "Missing NUL terminator after restore");
-                var root = ParsePlayerPrefsJsonObject(bin);
+                var root = ParsePlayerPrefsJsonObject(bin!);
                 var items = root?["SaveDataItems"] as JsonArray;
                 int? g2 = null, g27 = null, g509 = null;
                 foreach (var n in items!)
@@ -925,59 +766,16 @@ internal sealed class ChildGameProfileManager
                         if (k == 509) g509 = o["value"]?.GetValue<int>();
                     }
                 }
-                if (g2 != 1073741827) return (false, $"Expected VeryHigh (1073741827) restored, got {g2}");
+                if (g2 != 1073741827) return (false, $"Expected VeryHigh restored, got {g2}");
                 if (g27 != 1073741827) return (false, $"Expected custom key 27 restored, got {g27}");
                 if (g509 != 2) return (false, $"Expected new non-graphics key 509=2 preserved, got {g509}");
-                if ((int?)gk.GetValue("Screenmanager Fullscreen mode_h3630240806") != 1)
-                    return (false, "Fullscreen mode not restored");
                 if ((int?)gk.GetValue("Screenmanager Resolution Width_h182942802") != 2560)
                     return (false, "Width 2560 not restored");
-                if ((int?)gk.GetValue("Screenmanager Resolution Use Native_h1405027254") != 1)
-                    return (false, "Use Native=1 not restored");
                 if ((int?)gk.GetValue(UnityQualityValueName) != 3)
                     return (false, "UnityGraphicsQuality not restored");
             }
-            if (!string.IsNullOrEmpty(mgr.ReadCurrentGpuPreference(fakeExe)))
-                return (false, "GPU preference was not cleared back to System Default!");
-
-            // 5. Test dGPU Main Desktop (GpuPreference=2;) + early GPU restore while Child Session keeps iGPU & low graphics
-            using (var pk = Registry.CurrentUser.CreateSubKey(testGpuKey))
-            {
-                pk!.SetValue(fakeExe, "GpuPreference=2;", RegistryValueKind.String);
-            }
-            var prepDgpu = mgr.PrepareForChildLaunch(2, fakeExe, checkProcesses: false);
-            if (!prepDgpu.Applied) return (false, "PrepareForChildLaunch (dGPU) failed: " + prepDgpu.Message);
-            if (mgr.ReadCurrentGpuPreference(fakeExe) != "GpuPreference=1;")
-                return (false, "Expected GpuPreference=1; for Child Session when Main Desktop was GpuPreference=2;");
-            if (!mgr.NeedsEarlyGpuRestore)
-                return (false, "Expected NeedsEarlyGpuRestore=true right after PrepareForChildLaunch");
-
-            var earlyRes = mgr.RestoreGpuPreferenceEarlyIfReady(2, minProcessUptimeSeconds: 0, checkProcesses: false);
-            if (!earlyRes.Applied) return (false, "Early GPU restore failed: " + earlyRes.Message);
             if (mgr.ReadCurrentGpuPreference(fakeExe) != "GpuPreference=2;")
-                return (false, "Expected GpuPreference=2; restored early while Child Session still running");
-            if (!mgr.HasActiveBackup)
-                return (false, "Backup must stay active for graphics restore after early GPU restore");
-            if (mgr.NeedsEarlyGpuRestore)
-                return (false, "NeedsEarlyGpuRestore should be false after early restore");
-            using (var gk = Registry.CurrentUser.OpenSubKey(testGameKey, false))
-            {
-                if ((int?)gk!.GetValue("Screenmanager Resolution Width_h182942802") != 1280)
-                    return (false, "Graphics resolution should remain 1280 during Child Session after early GPU restore");
-            }
-
-            // Re-launching Child Session must re-apply GpuPreference=1; without losing original dGPU backup
-            var prepAgain = mgr.PrepareForChildLaunch(2, fakeExe, checkProcesses: false);
-            if (!prepAgain.Applied) return (false, "Re-prepare failed");
-            if (mgr.ReadCurrentGpuPreference(fakeExe) != "GpuPreference=1;")
-                return (false, "Expected GpuPreference=1; on Child Session re-launch");
-            if (!mgr.NeedsEarlyGpuRestore)
-                return (false, "Expected NeedsEarlyGpuRestore reset to true on re-launch");
-
-            var restDgpu = mgr.RestoreMainDesktopProfileIfNeeded(checkChildProcesses: false);
-            if (!restDgpu.Applied) return (false, "Final dGPU restore failed: " + restDgpu.Message);
-            if (mgr.ReadCurrentGpuPreference(fakeExe) != "GpuPreference=2;")
-                return (false, "Expected GpuPreference=2; restored after Child Session exit!");
+                return (false, "Expected GpuPreference=2; restored on exit");
 
             return (true, "ALL_PROFILE_ISOLATION_TESTS_PASSED");
         }

@@ -50,14 +50,12 @@ class OptionsTests(unittest.TestCase):
     def test_all_overrides(self):
         for task, node in ENTRIES.items():
             inputs = self.cfg["tasks"][task]
-            inputs.update(custom_stop=True, custom_target_catches=615, auto_claim_footprints=True,
-                          close_game=True, env_mode="shadow")
+            inputs.update(custom_stop=True, custom_target_catches=615, env_mode="shadow")
             self.cfg["game_keys"]["map"] = "F9"
             before = deepcopy(self.cfg)
             data = overrides(self.cfg, task)
             self.assertEqual(data["MaaPetit_Key_Map"]["custom_action_param"]["key"], "F9")
-            self.assertEqual(data[node]["custom_action_param"],
-                             {k: v for k, v in inputs.items() if k != "close_game"})
+            self.assertEqual(data[node]["custom_action_param"], inputs)
             self.assertEqual(self.cfg, before)
 
     def test_schema_and_task_isolation(self):

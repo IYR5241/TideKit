@@ -149,25 +149,6 @@ internal static class Program
             }
         }
 
-        // Direct CLI hook to apply or restore Child Session low-graphics + 1280x720 + iGPU profile
-        if (args.Length > 0 && args[0].Equals("--apply-child-profile", StringComparison.OrdinalIgnoreCase))
-        {
-            var paths = SystemEnvironment.DetectPaths();
-            uint sid = SystemEnvironment.TryGetChildSessionId() ?? 2u;
-            var mgr = new ChildGameProfileManager(paths.RootDir);
-            var res = mgr.PrepareForChildLaunch(sid, paths.PetitPlanetExe);
-            Console.WriteLine($"APPLIED={res.Applied} | {res.Message}");
-            return res.Applied ? 0 : 1;
-        }
-        if (args.Length > 0 && args[0].Equals("--restore-child-profile", StringComparison.OrdinalIgnoreCase))
-        {
-            var paths = SystemEnvironment.DetectPaths();
-            var mgr = new ChildGameProfileManager(paths.RootDir);
-            var res = mgr.RestoreMainDesktopProfileIfNeeded(checkChildProcesses: true);
-            Console.WriteLine($"RESTORED={res.Applied} | {res.Message}");
-            return 0;
-        }
-
         if (args.FirstOrDefault() == "--test-report")
             return ReportSmokeTest.Run();
 

@@ -31,6 +31,9 @@ internal sealed partial class MainForm : Form
     private static readonly Color TextPrimary = Color.FromArgb(238, 242, 248);
     private static readonly Color TextMuted = Color.FromArgb(156, 166, 184);
 
+    private const int ChildDisplayWidth = 1280;
+    private const int ChildDisplayHeight = 720;
+
     private readonly AppPaths _paths;
     private readonly ChildGameProfileManager _profileManager;
     private WebDashboardServer? _webServer;
@@ -40,7 +43,6 @@ internal sealed partial class MainForm : Form
     private readonly Label _statusDot;
     private readonly Label _statusLabel;
     private readonly Label _lockBanner;
-    private readonly ComboBox _resCombo;
     private readonly Button _btnConnect;
     private readonly Button _btnStartTask;
     private readonly Button _btnStopTask;
@@ -53,6 +55,7 @@ internal sealed partial class MainForm : Form
     private readonly Button _btnMinimizeAfk;
     private readonly Button _btnLogoff;
     private readonly ContextMenuStrip _gameMenu;
+    private readonly ContextMenuStrip _closeMenu;
     private readonly NotifyIcon _trayIcon;
     private readonly ToolTip _toolTip;
     private readonly System.Windows.Forms.Timer _pollTimer;
@@ -74,15 +77,13 @@ internal sealed partial class MainForm : Form
     private Rectangle _savedNormalBounds;
     private Icon? _appIcon;
     private DateTime _lastAfkOptimizeUtc = DateTime.MinValue;
-    private ToolStripMenuItem? _qualityMenuItem;
-    private ToolStripMenuItem? _qualityLowItem;
-    private ToolStripMenuItem? _qualityMidItem;
-    private ToolStripMenuItem? _qualityKeepItem;
     private ToolStripMenuItem? _restoreProfileMenuItem;
-    private ToolStripMenuItem? _gpuPrefMenuItem;
+    private ToolStripMenuItem? _morningTaskMenu;
+    private ToolStripMenuItem? _morningCoastalItem;
+    private ToolStripMenuItem? _morningRiverItem;
+    private ToolStripMenuItem? _morningBeachItem;
 
-    // One-click full-auto coastal / river fishing pipeline state
-    private readonly bool _autoFishOnStartup;
+    // One-click full-auto coastal / river / beachcombing pipeline state
     private readonly string? _trigger;
     private bool _autoFishRunning;
     private Task _startup = Task.CompletedTask;
@@ -103,7 +104,6 @@ internal sealed partial class MainForm : Form
     public MainForm(string? trigger = null)
     {
         _trigger = trigger;
-        _autoFishOnStartup = trigger != null;
         _paths = SystemEnvironment.DetectPaths();
         _profileManager = new ChildGameProfileManager(_paths.RootDir);
         // Crash-safe recovery: if a previous Child Session died abruptly (e.g. power cut),
@@ -140,47 +140,9 @@ internal sealed partial class MainForm : Form
             BackColor = Color.Transparent
         };
 
-        _resCombo = new ComboBox
-        {
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Width = 100,
-            Height = 28,
-            Margin = new Padding(0, 2, 4, 0),
-            BackColor = BtnNeutral,
-            ForeColor = TextPrimary,
-            FlatStyle = FlatStyle.Flat
-        };
-        _resCombo.Items.AddRange(new object[]
-        {
-            "1920×1080",
-            "2560×1440",
-            "1600×900",
-            "1280×720"
-        });
-        _resCombo.SelectedIndex = (_autoFishOnStartup && _profileManager.QualityMode != ChildGraphicsQualityMode.KeepMain) ? 3 : 0;
-        _resCombo.SelectedIndexChanged += (_, _) =>
-        {
-            if (_rdpClient?.IsConnected == true)
-            {
-                var (rw, rh) = GetSelectedResolution();
-                _rdpClient.UpdateSessionDisplaySize((uint)rw, (uint)rh);
-                SetStatus($"已实时切换分身分辨率为 {rw}×{rh}（100% DPI 清晰模式）", AccentGreen);
-                if (_childSessionId.HasValue)
-                {
-                    uint curSid = _childSessionId.Value;
-                    _ = Task.Run(async () =>
-                    {
-                        await Task.Delay(700);
-                        SessionAgent.TrySendCommand(curSid, $"NORMALIZE_GAME_WINDOW|{rw}|{rh}", out _, 1500);
-                    });
-                }
-            }
-        };
-        _toolTip.SetToolTip(_resCombo, "桌面分身内部显示分辨率（16:9，100% DPI 清晰模式，连接后可直接实时切换）");
-
         _btnConnect = MakeToolbarButton("▶ 连接", AccentBlue, 76);
         _btnConnect.Click += (_, _) => ConnectOrReconnect();
-        _toolTip.SetToolTip(_btnConnect, "连接或重连本地 Windows 桌面分身");
+        _toolTip.SetToolTip(_btnConnect, "连接或重连本地 Windows 桌面分身（固定 1280×720 最低画质 · 核显）");
 
         _btnStartTask = MakeToolbarButton("启动任务", AccentGreen, 84);
         _btnStartTask.Click += (_, _) => StartTask(_task.SelectedIndex);
@@ -217,14 +179,14 @@ internal sealed partial class MainForm : Form
         _btnMinimizeAfk.Click += (_, _) => HideToTrayForAfk();
         _toolTip.SetToolTip(_btnMinimizeAfk, "隐藏到系统托盘持续挂机（Ctrl+Alt+M），不占任务栏、不中断渲染与钓鱼");
 
-        _btnLogoff = MakeToolbarButton("🛑 注销", AccentRed, 72);
+        _btnLogoff = MakeToolbarButton("🛑 关闭 ▾", AccentRed, 82);
         _btnLogoff.Enabled = false;
-        _btnLogoff.Click += (_, _) => _ = LogoffChildSessionInteractiveAsync(exitAfter: false);
-        _toolTip.SetToolTip(_btnLogoff, "安全关闭分身内游戏与任务 并断开（不卡死主桌面游戏），或按安全顺序彻底注销分身会话");
+        _closeMenu = BuildCloseMenu();
+        _btnLogoff.Click += (_, _) => _closeMenu.Show(_btnLogoff, new Point(0, _btnLogoff.Height));
+        _toolTip.SetToolTip(_btnLogoff, "选择停止待机或彻底注销桌面分身（点击后直接执行，无二次确认）");
 
         flow.Controls.AddRange(new Control[]
         {
-            _resCombo,
             _btnConnect,
             _btnStartTask,
             _btnStopTask,
@@ -423,61 +385,34 @@ internal sealed partial class MainForm : Form
         return btn;
     }
 
+    private ContextMenuStrip BuildCloseMenu()
+    {
+        var menu = new ContextMenuStrip();
+        menu.Items.Add("🛑 停止任务并待机（保留虚拟屏）", null, (_, _) => _ = StopAppsAndStandbyInTrayAsync());
+        menu.Items.Add("彻底注销桌面分身", null, (_, _) => _ = GracefulLogoffChildSessionAsync(exitAfter: false));
+        menu.Items.Add("彻底注销桌面分身并退出", null, (_, _) => _ = GracefulLogoffChildSessionAsync(exitAfter: true));
+        return menu;
+    }
+
     private ContextMenuStrip BuildGameMenu()
     {
         var menu = new ContextMenuStrip();
         menu.Items.Add("一键后台钓海鱼", null, (_, _) => StartTask(0, true));
         menu.Items.Add("一键后台钓河鱼", null, (_, _) => StartTask(1, true));
         menu.Items.Add("一键后台赶海", null, (_, _) => StartTask(2, true));
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("直启《星布谷地》（1280×720 最低画质 · 强制核显）", null, (_, _) => LaunchPetitPlanetInChild(ChildDisplayWidth, ChildDisplayHeight));
         menu.Items.Add("重启分身游戏", null, async (_, _) => await ManageGameAsync(true));
         menu.Items.Add("关闭分身游戏", null, async (_, _) => await ManageGameAsync(false));
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("直启《星布谷地》 1280×720 窗口（推荐，点对点省显卡）", null, (_, _) => LaunchPetitPlanetInChild(1280, 720));
-        menu.Items.Add("直启《星布谷地》 1600×900 窗口", null, (_, _) => LaunchPetitPlanetInChild(1600, 900));
-        menu.Items.Add("直启《星布谷地》 1920×1080 窗口", null, (_, _) => LaunchPetitPlanetInChild(1920, 1080));
-        menu.Items.Add(new ToolStripSeparator());
-        _qualityLowItem = new ToolStripMenuItem("低画质省电（推荐，退出自动还原主桌面画质）", null, (_, _) => SelectChildQualityMode(ChildGraphicsQualityMode.Low));
-        _qualityMidItem = new ToolStripMenuItem("中画质（退出自动还原主桌面画质）", null, (_, _) => SelectChildQualityMode(ChildGraphicsQualityMode.Middle));
-        _qualityKeepItem = new ToolStripMenuItem("跟随主桌面画质（不切换）", null, (_, _) => SelectChildQualityMode(ChildGraphicsQualityMode.KeepMain));
-        _restoreProfileMenuItem = new ToolStripMenuItem("↩ 立即还原主桌面原画质与显卡配置", null, (_, _) => ManualRestoreMainDesktopProfile());
-        _qualityMenuItem = new ToolStripMenuItem(FormatQualityMenuLabel());
-        _qualityMenuItem.DropDownItems.Add(_qualityLowItem);
-        _qualityMenuItem.DropDownItems.Add(_qualityMidItem);
-        _qualityMenuItem.DropDownItems.Add(_qualityKeepItem);
-        _qualityMenuItem.DropDownItems.Add(new ToolStripSeparator());
-        _qualityMenuItem.DropDownItems.Add(_restoreProfileMenuItem);
-        menu.Items.Add(_qualityMenuItem);
-
-        _gpuPrefMenuItem = new ToolStripMenuItem(FormatGpuPrefMenuLabel(), null, (_, _) => ToggleAutoGpuIsolation());
-        menu.Items.Add(_gpuPrefMenuItem);
-        RefreshProfileMenuLabels();
-        menu.Items.Add("🧹 立即整理分身代理内存", null, (_, _) => TriggerManualChildOptimize());
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("启动米哈游启动器（仅游戏需要热更新时使用）", null, (_, _) => LaunchLauncherInChild());
+        menu.Items.Add("启动米哈游启动器（仅热更新时使用）", null, (_, _) => LaunchLauncherInChild());
         menu.Items.Add("将分身内《星布谷地》切到前台", null, (_, _) => FocusSpecificInChild("FOCUS_GAME", "星布谷地"));
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("🌐 打开 Web 控制台（渔获统计与日志）", null, (_, _) => OpenWebDashboard());
+        _restoreProfileMenuItem = new ToolStripMenuItem("↩ 立即还原主桌面原画质与独显配置", null, (_, _) => ManualRestoreMainDesktopProfile());
+        menu.Items.Add(_restoreProfileMenuItem);
+        menu.Items.Add("🌐 打开 Web 控制台", null, (_, _) => OpenWebDashboard());
+        menu.Opening += (_, _) => RefreshProfileMenuLabels();
+        RefreshProfileMenuLabels();
         return menu;
-    }
-
-    private string FormatQualityMenuLabel()
-    {
-        var mode = _profileManager.QualityMode;
-        string tag = mode switch
-        {
-            ChildGraphicsQualityMode.Low => "低画质省电",
-            ChildGraphicsQualityMode.Middle => "中画质",
-            _ => "跟随主桌面",
-        };
-        string suffix = _profileManager.HasActiveBackup ? " · 分身生效中" : "";
-        return $"🎨 分身游戏画质（当前：{tag}{suffix}）";
-    }
-
-    private string FormatGpuPrefMenuLabel()
-    {
-        bool autoIso = _profileManager.AutoGpuIsolation;
-        string state = autoIso ? "开启（分身核显 ↔ 主桌面独显/默认）" : "关闭（不自动切换）";
-        return $"⚡ 分身自动核显 / 主桌面独显：{state}";
     }
 
     private void RefreshProfileMenuLabels()
@@ -485,43 +420,11 @@ internal sealed partial class MainForm : Form
         if (IsDisposed) return;
         void Apply()
         {
-            var mode = _profileManager.QualityMode;
-            if (_qualityMenuItem is not null) _qualityMenuItem.Text = FormatQualityMenuLabel();
-            if (_qualityLowItem is not null) _qualityLowItem.Checked = mode == ChildGraphicsQualityMode.Low;
-            if (_qualityMidItem is not null) _qualityMidItem.Checked = mode == ChildGraphicsQualityMode.Middle;
-            if (_qualityKeepItem is not null) _qualityKeepItem.Checked = mode == ChildGraphicsQualityMode.KeepMain;
             if (_restoreProfileMenuItem is not null)
                 _restoreProfileMenuItem.Enabled = _profileManager.HasActiveBackup;
-            if (_gpuPrefMenuItem is not null) _gpuPrefMenuItem.Text = FormatGpuPrefMenuLabel();
         }
         if (InvokeRequired) BeginInvoke(Apply);
         else Apply();
-    }
-
-    private void SelectChildQualityMode(ChildGraphicsQualityMode mode)
-    {
-        _profileManager.SetQualityMode(mode);
-        RefreshProfileMenuLabels();
-        SetStatus(
-            $"已将分身游戏画质策略设为「{ChildGameProfileManager.FormatQualityModeLabel(mode)}」（下次在分身内启动《星布谷地》生效，主桌面全高画质不受影响）。",
-            AccentGreen);
-    }
-
-    private void ToggleAutoGpuIsolation()
-    {
-        bool next = !_profileManager.AutoGpuIsolation;
-        _profileManager.SetAutoGpuIsolation(next);
-        if (!next)
-        {
-            // Ensure Main Desktop is not left pinned to iGPU if user turns off auto GPU isolation
-            _profileManager.ClearGlobalIgpuPreferenceIfIdle(_paths.PetitPlanetExe);
-        }
-        RefreshProfileMenuLabels();
-        SetStatus(
-            next
-                ? "已开启「分身自动核显 / 主桌面独显」联动（分身挂机用核显省电，退出分身游戏自动恢复主桌面独显/默认）。"
-                : "已关闭显卡偏好自动切换（当前主桌面已恢复系统默认/独显偏好）。",
-            next ? AccentGreen : AccentBlue);
     }
 
     private void ManualRestoreMainDesktopProfile()
@@ -541,7 +444,11 @@ internal sealed partial class MainForm : Form
         {
             try
             {
-                var res = _profileManager.RestoreGpuPreferenceEarlyIfReady(childSessionId, minProcessUptimeSeconds: 15, checkProcesses: true);
+                // Require the game's render window to exist before restoring HKCU UserGpuPreferences,
+                // guaranteeing DXGI has already bound the running process permanently to the iGPU.
+                if (!SessionAgent.TryQueryGameWindowSize(childSessionId, out int gw, out int gh, 450) || gw < 640 || gh < 360)
+                    return;
+                var res = _profileManager.RestoreGpuPreferenceEarlyIfReady(childSessionId, minProcessUptimeSeconds: 35, checkProcesses: true);
                 if (res.Applied)
                 {
                     LogAutoFish($"[Profile] {res.Message}");
@@ -576,21 +483,26 @@ internal sealed partial class MainForm : Form
         });
     }
 
-    private void TriggerManualChildOptimize()
+    private void RefreshMorningTrayMenu()
     {
-        if (!EnsureChildSessionId(out uint sid)) return;
-        SetStatus("正在优化分身资源（清理重复自启进程 + 释放闲置内存）...", AccentAmber);
-        Task.Run(() =>
+        try
         {
-            bool ok = SessionAgent.TrySendCommand(sid, "AFK_OPTIMIZE", out var resp, 3000);
-            try { NativeMethods.EmptyWorkingSet(Process.GetCurrentProcess().Handle); } catch { }
-            if (!IsDisposed)
-            {
-                BeginInvoke(() => SetStatus(
-                    ok ? $"分身节能优化完成（{resp}）" : $"分身优化提示：{resp}",
-                    ok ? AccentGreen : AccentAmber));
-            }
-        });
+            var cfg = MorningGuardSettings.Load(_paths.RootDir);
+            string label = MorningGuardSettings.GetTaskLabel(cfg.Task);
+            if (_morningTaskMenu is not null) _morningTaskMenu.Text = $"⏰ 晨间 06:30 任务（{label}）";
+            if (_morningCoastalItem is not null) _morningCoastalItem.Checked = cfg.Task == "fishing_coastal";
+            if (_morningRiverItem is not null) _morningRiverItem.Checked = cfg.Task == "fishing_river";
+            if (_morningBeachItem is not null) _morningBeachItem.Checked = cfg.Task == "beachcombing";
+        }
+        catch { }
+    }
+
+    private void SelectMorningAutoTask(string taskKey)
+    {
+        var saved = MorningGuardSettings.Save(_paths.RootDir, task: taskKey);
+        string label = MorningGuardSettings.GetTaskLabel(saved.Task);
+        RefreshMorningTrayMenu();
+        SetStatus($"已记住每日 06:30 晨间自动任务：{label}", AccentGreen);
     }
 
     private ContextMenuStrip BuildTrayMenu()
@@ -603,16 +515,22 @@ internal sealed partial class MainForm : Form
         menu.Items.Add("安全停止任务 (Ctrl+Alt+K)", null, (_, _) => StopTask());
         menu.Items.Add("切换游戏与分身桌面 (Ctrl+Alt+S)", null, (_, _) => ToggleGameFocusInChild());
         menu.Items.Add("切换防误触锁 (Ctrl+Alt+L)", null, (_, _) => SetInputLocked(!_inputLocked));
-        menu.Items.Add("🌐 打开 Web 控制台（渔获统计与日志）", null, (_, _) => OpenWebDashboard());
+        menu.Items.Add("🌐 打开 Web 控制台", null, (_, _) => OpenWebDashboard());
+
+        _morningCoastalItem = new ToolStripMenuItem("🌊 海岸巡逻钓海鱼", null, (_, _) => SelectMorningAutoTask("fishing_coastal"));
+        _morningRiverItem = new ToolStripMenuItem("🏞️ 河鱼渔场钓河鱼", null, (_, _) => SelectMorningAutoTask("fishing_river"));
+        _morningBeachItem = new ToolStripMenuItem("🦀 海岸自动赶海", null, (_, _) => SelectMorningAutoTask("beachcombing"));
+        _morningTaskMenu = new ToolStripMenuItem("⏰ 晨间 06:30 任务");
+        _morningTaskMenu.DropDownItems.Add(_morningCoastalItem);
+        _morningTaskMenu.DropDownItems.Add(_morningRiverItem);
+        _morningTaskMenu.DropDownItems.Add(_morningBeachItem);
+        menu.Items.Add(_morningTaskMenu);
+
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("🛑 停止任务并待机（保留虚拟屏）", null, (_, _) =>
-        {
-            _ = StopAppsAndStandbyInTrayAsync();
-        });
-        menu.Items.Add("彻底注销桌面分身并退出（建议主桌面无游戏时使用）", null, (_, _) =>
-        {
-            _ = LogoffChildSessionInteractiveAsync(exitAfter: true);
-        });
+        menu.Items.Add("🛑 停止任务并待机（保留虚拟屏）", null, (_, _) => _ = StopAppsAndStandbyInTrayAsync());
+        menu.Items.Add("彻底注销桌面分身并退出", null, (_, _) => _ = GracefulLogoffChildSessionAsync(exitAfter: true));
+        menu.Opening += (_, _) => RefreshMorningTrayMenu();
+        RefreshMorningTrayMenu();
         return menu;
     }
 
@@ -953,16 +871,7 @@ internal sealed partial class MainForm : Form
         }
     }
 
-    private (int Width, int Height) GetSelectedResolution()
-    {
-        return _resCombo.SelectedIndex switch
-        {
-            1 => (2560, 1440),
-            2 => (1600, 900),
-            3 => (1280, 720),
-            _ => (1920, 1080)
-        };
-    }
+    private static (int Width, int Height) GetSelectedResolution() => (ChildDisplayWidth, ChildDisplayHeight);
 
     private void ConnectOrReconnect()
     {
@@ -1355,7 +1264,7 @@ internal sealed partial class MainForm : Form
         var profRes = _profileManager.PrepareForChildLaunch(sid, _paths.PetitPlanetExe);
         if (profRes.Applied)
         {
-            _childGameLaunchPendingUntil = DateTime.UtcNow.AddSeconds(60);
+            _childGameLaunchPendingUntil = DateTime.UtcNow.AddSeconds(180);
             RefreshProfileMenuLabels();
         }
 
@@ -1471,7 +1380,6 @@ internal sealed partial class MainForm : Form
             int w = 560, h = 365;
             Bounds = new Rectangle(wa.Right - w - 16, wa.Bottom - h - 16, w, h);
             _taskPanel.Visible = _taskLog.Visible = false;
-            _resCombo.Visible = false;
             _btnConnect.Visible = false;
             _btnStartTask.Visible = false;
             _btnStopTask.Visible = false;
@@ -1489,7 +1397,6 @@ internal sealed partial class MainForm : Form
             _pipMode = false;
             TopMost = false;
             _taskPanel.Visible = _taskLog.Visible = true;
-            _resCombo.Visible = true;
             _btnConnect.Visible = true;
             _btnStartTask.Visible = true;
             _btnStopTask.Visible = true;
@@ -1622,8 +1529,8 @@ internal sealed partial class MainForm : Form
                 _taskLog.Text = error;
                 return false;
             }
-            // Wait for the game to finish saving preferences before restoring the host.
-            await Task.Delay(700);
+            // Wait for the game to finish saving exit preferences before restoring Main Desktop high quality + dGPU.
+            await Task.Delay(1000);
             var restored = await Task.Run(() =>
                 _profileManager.RestoreMainDesktopProfileIfNeeded(checkChildProcesses: true));
             _wasGameRunningInChild = false;
@@ -1666,62 +1573,6 @@ internal sealed partial class MainForm : Form
                 Thread.Sleep(150);
             }
         });
-    }
-
-    private async Task LogoffChildSessionInteractiveAsync(bool exitAfter)
-    {
-        if (_teardownInProgress)
-            return;
-
-        var sid = SystemEnvironment.TryGetChildSessionId();
-        if (!sid.HasValue)
-        {
-            SetStatus("当前没有活动中的桌面分身会话。", TextMuted);
-            if (exitAfter)
-            {
-                _forceExit = true;
-                Close();
-            }
-            return;
-        }
-
-        var hostGames = SystemEnvironment.FindActiveHostGames();
-        string prompt;
-        MessageBoxIcon icon;
-        if (hostGames.Count > 0)
-        {
-            string gameList = string.Join("、", hostGames);
-            prompt =
-                $"检测到主桌面正在运行：{gameList}。\n\n" +
-                "注意：Windows 11 在「断开或注销」桌面分身的瞬间会拔出虚拟显示器（RdpIdd），在系统未禁用 MPO 时容易导致主桌面游戏画面定格（能点击但画面卡死）！\n\n" +
-                "请选择操作：\n" +
-                "• 点「是(Y)」：停止任务并关闭分身内游戏，保留虚拟屏并最小化到托盘\n" +
-                $"• 点「否(N)」：仍要彻底断开并注销 Session {sid.Value} 退出（主桌面有游戏时可能卡画面；若卡住可按 Win+Ctrl+Shift+B 刷新显卡）\n" +
-                "• 点「取消」：返回";
-            icon = MessageBoxIcon.Warning;
-        }
-        else
-        {
-            prompt =
-                $"请选择关闭桌面分身（Session {sid.Value}）的方式：\n\n" +
-                "• 点「是(Y)」：停止任务并关闭分身内游戏，保留虚拟屏并最小化到托盘\n" +
-                $"• 点「否(N)」：彻底断开并注销分身会话 Session {sid.Value} 并退出（会拔出虚拟屏 RdpIdd，建议确认主桌面未开着别的游戏后再选）\n" +
-                "• 点「取消」：返回";
-            icon = MessageBoxIcon.Question;
-        }
-
-        var res = MessageBox.Show(prompt, "停止待机 / 彻底注销桌面分身", MessageBoxButtons.YesNoCancel, icon);
-        if (res == DialogResult.Cancel)
-            return;
-
-        if (res == DialogResult.Yes)
-        {
-            await StopAppsAndStandbyInTrayAsync();
-        }
-        else
-        {
-            await GracefulLogoffChildSessionAsync(exitAfter);
-        }
     }
 
     // Keep the virtual display attached while the idle session is parked.
@@ -1872,30 +1723,8 @@ internal sealed partial class MainForm : Form
 
         if (_rdpClient?.IsConnected == true)
         {
-            var result = MessageBox.Show(
-                "桌面分身正在运行中，请选择操作：\n\n" +
-                "• 点「是(Y)」：隐藏到系统托盘继续运行任务（推荐）\n" +
-                "• 点「否(N)」：停止任务、关闭分身内的游戏并最小化到托盘（保留虚拟屏）\n" +
-                "• 点「取消」：留在当前窗口\n\n" +
-                "提示：如需彻底注销分身并退出程序，请在主桌面未开其他游戏时点「🛑 注销」或右键托盘选择彻底注销。",
-                "关闭 TideKit 桌面分身",
-                MessageBoxButtons.YesNoCancel,
-                MessageBoxIcon.Question);
-
-            if (result == DialogResult.Yes)
-            {
-                e.Cancel = true;
-                HideToTrayForAfk();
-                return;
-            }
-            if (result == DialogResult.Cancel)
-            {
-                e.Cancel = true;
-                return;
-            }
-
             e.Cancel = true;
-            _ = StopAppsAndStandbyInTrayAsync();
+            HideToTrayForAfk();
         }
     }
 
@@ -2197,24 +2026,13 @@ internal sealed partial class MainForm : Form
                     MessageBoxIcon.Warning);
                 return;
             }
-            SetAutoFishStage($"一键{modeLabel} [2/5] 正在检查分身分辨率与游戏窗口");
-            int targetW = 1280, targetH = 720;
-            if (_profileManager.QualityMode != ChildGraphicsQualityMode.KeepMain)
+            SetAutoFishStage($"一键{modeLabel} [2/5] 正在确保分身 1280×720 最低画质与核显环境");
+            int targetW = ChildDisplayWidth, targetH = ChildDisplayHeight;
+            if (_rdpClient?.IsConnected == true)
             {
-                // Always enforce 1280x720 virtual display in Low/Middle power-saving mode,
-                // even when re-attaching to an already-running game window.
-                if (_resCombo.SelectedIndex != 3)
-                    _resCombo.SelectedIndex = 3;
-                if (_rdpClient?.IsConnected == true)
-                {
-                    _rdpClient.UpdateSessionDisplaySize(1280, 720);
-                    LogAutoFish("[Display] 已确保分身显示分辨率为 1280×720（点对点无边框满屏，省显卡）。");
-                    await Task.Delay(1200, ct);
-                }
-            }
-            else
-            {
-                (targetW, targetH) = GetSelectedResolution();
+                _rdpClient.UpdateSessionDisplaySize((uint)targetW, (uint)targetH);
+                LogAutoFish("[Display] 已确保分身显示分辨率为 1280×720（点对点最低画质 · 强制核显）。");
+                await Task.Delay(1200, ct);
             }
             if (!gameRunningNow)
             {

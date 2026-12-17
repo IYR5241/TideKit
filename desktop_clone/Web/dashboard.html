@@ -3,207 +3,473 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TideKit 控制台 · 渔获统计与实时日志</title>
+<title>TideKit 控制台 · 渔获日报与任务配置</title>
 <link rel="icon" type="image/png" href="/icon.png">
 <style>
   :root {
-    --bg: #0b111a;
-    --bg-elev: #111927;
-    --bg-card: #151f2e;
-    --bg-card-hover: #1a2639;
-    --border: rgba(148, 179, 214, 0.14);
-    --border-strong: rgba(56, 214, 198, 0.35);
-    --text: #e6eef8;
-    --text-muted: #8ea1b8;
-    --text-dim: #62758d;
-    --accent: #38d6c6;
-    --accent-soft: rgba(56, 214, 198, 0.14);
-    --blue: #4f9cff;
-    --blue-soft: rgba(79, 156, 255, 0.15);
-    --green: #38c976;
-    --green-soft: rgba(56, 201, 118, 0.15);
-    --amber: #f5b942;
-    --amber-soft: rgba(245, 185, 66, 0.16);
-    --purple: #b983ff;
-    --purple-soft: rgba(185, 131, 255, 0.16);
-    --red: #f25f6d;
-    --red-soft: rgba(242, 95, 109, 0.16);
-    --radius: 12px;
+    --bg: #f4f7fb;
+    --card: #ffffff;
+    --card-soft: #f8fafd;
+    --border: #e6edf5;
+    --border-strong: #cfe0f5;
+    --text: #1b2432;
+    --text-sec: #4b5b70;
+    --text-muted: #7f8fa4;
+    --blue: #2589f5;
+    --blue-deep: #156fd4;
+    --blue-soft: #eaf3ff;
+    --blue-bar: #9cc6ef;
+    --green: #16a34a;
+    --green-soft: #e8f8ee;
+    --gold: #d97706;
+    --gold-bg: #fff6df;
+    --gold-border: #f3d285;
+    --purple: #8b5cf6;
+    --purple-bg: #f6eeff;
+    --purple-border: #dfbffc;
+    --pink: #d946ef;
+    --red: #e11d48;
+    --red-soft: #ffeef2;
+    --amber-soft: #fff4df;
+    --radius: 14px;
+    --shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
     --mono: "Cascadia Mono", "Consolas", "JetBrains Mono", monospace;
-    --sans: "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --sans: "Microsoft YaHei UI", "PingFang SC", "Segoe UI", system-ui, -apple-system, sans-serif;
   }
   * { box-sizing: border-box; }
   html, body {
     margin: 0; padding: 0;
-    background: radial-gradient(1200px 600px at 15% -10%, rgba(36, 128, 168, 0.18), transparent 60%),
-                radial-gradient(900px 500px at 90% 0%, rgba(56, 214, 198, 0.10), transparent 55%),
-                var(--bg);
+    background: var(--bg);
     color: var(--text);
     font-family: var(--sans);
     font-size: 14px;
     line-height: 1.5;
     min-height: 100vh;
   }
-  .wrap { max-width: 1360px; margin: 0 auto; padding: 20px 24px 40px; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 18px 22px 48px; }
 
-  /* Header */
-  .topbar {
-    display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    flex-wrap: wrap; padding: 14px 18px; margin-bottom: 18px;
-    background: rgba(17, 25, 39, 0.88); backdrop-filter: blur(12px);
-    border: 1px solid var(--border); border-radius: 14px;
+  /* Card & Controls */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
   }
-  .brand { display: flex; align-items: center; gap: 12px; }
-  .brand img { width: 34px; height: 34px; border-radius: 9px; }
-  .brand h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: 0.3px; }
-  .brand .sub { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .pill {
-    display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
-    border-radius: 999px; font-size: 12px; font-weight: 600;
-    background: var(--bg-card); border: 1px solid var(--border); color: var(--text-muted);
-  }
-  .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-dim); }
-  .pill.running { background: var(--green-soft); border-color: rgba(56, 201, 118, 0.35); color: #8af0b6; }
-  .pill.running .dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
-  .pill.failed { background: var(--red-soft); border-color: rgba(242, 95, 109, 0.35); color: #ff9ca6; }
-  .pill.failed .dot { background: var(--red); }
-  .pill.starting { background: var(--amber-soft); border-color: rgba(245, 185, 66, 0.35); color: #ffd982; }
-  .pill.starting .dot { background: var(--amber); }
-
-  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   button, select, input {
     font-family: inherit; font-size: 13px; color: var(--text);
-    background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px;
+    background: #fff; border: 1px solid var(--border); border-radius: 9px;
     padding: 7px 12px; outline: none; transition: all 0.15s ease;
   }
-  button { cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
-  button:hover:not(:disabled) { background: var(--bg-card-hover); border-color: rgba(148, 179, 214, 0.32); }
+  button { cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+  button:hover:not(:disabled) { background: #f6f9fe; border-color: #c8daf0; }
   button:disabled { opacity: 0.45; cursor: not-allowed; }
-  button.primary { background: rgba(56, 214, 198, 0.18); border-color: rgba(56, 214, 198, 0.45); color: #9df5eb; }
-  button.primary:hover:not(:disabled) { background: rgba(56, 214, 198, 0.28); }
-  button.danger { background: var(--red-soft); border-color: rgba(242, 95, 109, 0.42); color: #ff9da6; }
-  button.danger:hover:not(:disabled) { background: rgba(242, 95, 109, 0.26); }
-  button.warn { background: var(--amber-soft); border-color: rgba(245, 185, 66, 0.42); color: #ffe094; }
+  button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  button.primary:hover:not(:disabled) { background: var(--blue-deep); border-color: var(--blue-deep); }
+  button.warn { background: var(--amber-soft); border-color: #f4d38d; color: #b45309; }
+  button.warn:hover:not(:disabled) { background: #ffebc2; }
+  button.danger { background: var(--red-soft); border-color: #f8b4c4; color: #be123c; }
+  button.danger:hover:not(:disabled) { background: #ffe0e8; }
+  button.ghost { background: transparent; border-color: transparent; color: var(--text-sec); }
+  button.ghost:hover:not(:disabled) { background: #eef3fa; }
+  select:focus, input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37, 137, 245, 0.12); }
 
-  /* Tabs */
-  .tabs { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
-  .tab-group { display: flex; gap: 6px; background: var(--bg-elev); padding: 4px; border-radius: 10px; border: 1px solid var(--border); }
-  .tab-btn { border: none; background: transparent; color: var(--text-muted); padding: 7px 16px; border-radius: 7px; font-weight: 600; }
-  .tab-btn.active { background: var(--bg-card-hover); color: var(--accent); box-shadow: inset 0 0 0 1px rgba(56, 214, 198, 0.28); }
+  /* Topbar */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    flex-wrap: wrap; padding: 14px 18px; margin-bottom: 14px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand img { width: 36px; height: 36px; border-radius: 10px; box-shadow: 0 2px 6px rgba(37,137,245,0.18); }
+  .brand h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: 0.2px; }
+  .brand .sub { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px;
+    border-radius: 999px; font-size: 12px; font-weight: 600;
+    background: #f1f5f9; border: 1px solid #e2e8f0; color: var(--text-sec);
+  }
+  .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; }
+  .pill.running { background: var(--green-soft); border-color: #bbf0cd; color: #15803d; }
+  .pill.running .dot { background: var(--green); box-shadow: 0 0 6px rgba(22,163,74,0.65); }
+  .pill.starting { background: var(--amber-soft); border-color: #f6d58b; color: #b45309; }
+  .pill.starting .dot { background: #f59e0b; }
+  .pill.failed { background: var(--red-soft); border-color: #fbc0cd; color: #be123c; }
+  .pill.failed .dot { background: var(--red); }
+  .pill.env { background: var(--blue-soft); border-color: #c8e0fd; color: var(--blue-deep); }
+
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  /* Tabs Bar */
+  .tabs-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    flex-wrap: wrap; margin-bottom: 16px;
+  }
+  .tab-group {
+    display: inline-flex; gap: 4px; background: #e9eff7; padding: 4px; border-radius: 11px;
+  }
+  .tab-btn {
+    border: none; background: transparent; color: var(--text-sec);
+    padding: 7px 18px; border-radius: 8px; font-weight: 600; font-size: 13.5px;
+  }
+  .tab-btn:hover { background: rgba(255,255,255,0.55); }
+  .tab-btn.active {
+    background: #fff; color: var(--blue);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+  }
   .live-bar {
-    display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-muted);
-    background: var(--bg-elev); border: 1px solid var(--border); border-radius: 10px; padding: 6px 12px;
+    display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted);
+    background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 6px 12px;
     max-width: 100%; overflow: hidden;
   }
-  .live-bar .msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 560px; color: #c7d6e9; font-family: var(--mono); font-size: 12px; }
+  .live-bar .msg {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 520px;
+    color: var(--text-sec); font-family: var(--mono); font-size: 12px;
+  }
 
   .section { display: none; }
   .section.active { display: block; }
 
-  /* KPI Grid */
-  .kpi-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
-  @media (max-width: 1120px) { .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  @media (max-width: 680px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .kpi {
-    background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 14px 16px; position: relative; overflow: hidden;
+  /* ============ TAB 1: OVERVIEW + CONFIG ============ */
+  .toolbar-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    flex-wrap: wrap; margin-bottom: 14px;
   }
-  .kpi .label { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
-  .kpi .val { font-size: 24px; font-weight: 700; letter-spacing: -0.3px; font-variant-numeric: tabular-nums; }
-  .kpi .hint { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
-  .kpi.accent .val { color: var(--accent); }
-  .kpi.gold .val { color: var(--amber); }
-  .kpi.green .val { color: var(--green); }
-  .kpi.purple .val { color: var(--purple); }
+  .kpi-grid-4 {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px;
+  }
+  @media (max-width: 980px) { .kpi-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 540px) { .kpi-grid-4 { grid-template-columns: 1fr; } }
+  .kpi-card {
+    background: #fff; border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 18px; box-shadow: var(--shadow);
+  }
+  .kpi-card .label { font-size: 12.5px; color: var(--text-muted); margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .kpi-card .val { font-size: 26px; font-weight: 800; letter-spacing: -0.4px; font-variant-numeric: tabular-nums; line-height: 1.25; }
+  .kpi-card .val small { font-size: 13px; font-weight: 600; color: var(--text-muted); margin-left: 4px; }
+  .kpi-card .hint { font-size: 12px; color: var(--text-muted); margin-top: 6px; line-height: 1.5; }
+  .kpi-card.c-blue .val { color: var(--blue); }
+  .kpi-card.c-gold .val { color: var(--gold); }
+  .kpi-card.c-green .val { color: var(--green); }
+  .kpi-card.c-purple .val { color: var(--purple); }
 
-  /* Mode breakdown */
-  .mode-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .mode-row {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px;
+  }
   @media (max-width: 820px) { .mode-row { grid-template-columns: 1fr; } }
   .mode-card {
-    background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 12px 16px; display: flex; align-items: center; justify-content: space-between;
+    background: #fff; border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px 18px; box-shadow: var(--shadow);
+    display: flex; align-items: center; justify-content: space-between;
   }
-  .mode-card .name { font-weight: 600; font-size: 14px; }
-  .mode-card .meta { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
-  .mode-card .num { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
+  .mode-card .name { font-weight: 700; font-size: 14.5px; color: var(--text); }
+  .mode-card .meta { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+  .mode-card .num { font-size: 22px; font-weight: 800; color: var(--blue); font-variant-numeric: tabular-nums; }
 
-  /* Panels */
-  .split { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; }
-  @media (max-width: 1020px) { .split { grid-template-columns: 1fr; } }
-  .card {
-    background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+  .cfg-panel { padding: 18px 20px 20px; }
+  .cfg-header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+  }
+  .cfg-header h2 { margin: 0; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .cfg-header .note { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .cfg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 980px) { .cfg-grid { grid-template-columns: 1fr; } }
+  .cfg-card {
+    background: var(--card-soft); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+  }
+  .cfg-card-hd {
+    padding: 11px 15px; background: #fff; border-bottom: 1px solid var(--border);
+    font-weight: 700; font-size: 14px; color: var(--text);
+  }
+  .cfg-card-bd { padding: 14px 15px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; font-weight: 600; color: var(--text-sec); margin-bottom: 5px; }
+  .field input[type="number"], .field select { width: 100%; }
+  .chk-row {
+    display: flex; align-items: center; gap: 8px; margin: 9px 0 0;
+    font-size: 13px; color: var(--text); cursor: pointer; user-select: none;
+  }
+  .chk-row input { width: 15px; height: 15px; accent-color: var(--blue); cursor: pointer; margin: 0; }
+
+  /* ============ TAB 2: FISHING DIARY (FIG 1 / 2 / 3) ============ */
+  .diary-stack { display: flex; flex-direction: column; gap: 16px; }
+
+  /* Diary Header */
+  .diary-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    flex-wrap: wrap; padding: 14px 18px;
+  }
+  .diary-title-wrap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .diary-title { font-size: 16px; font-weight: 800; color: var(--text); display: inline-flex; align-items: center; gap: 7px; }
+  .diary-sub { font-size: 12.5px; color: var(--text-muted); }
+  .diary-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .month-switcher {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #f5f8fc; border: 1px solid var(--border); border-radius: 999px; padding: 3px 6px;
+  }
+  .month-switcher button {
+    border: none; background: transparent; padding: 4px 9px; border-radius: 999px; color: var(--text-sec); font-weight: 700;
+  }
+  .month-switcher button:hover { background: #e6eef9; color: var(--text); }
+  .month-label { font-size: 13px; font-weight: 700; color: var(--text); min-width: 96px; text-align: center; }
+  .pill-btn { border-radius: 999px; padding: 6px 13px; font-size: 12.5px; background: #f8fafd; }
+  .pill-btn:hover { background: #eef4fc; }
+
+  /* Colored inline metric text */
+  .t-gold { color: #d97706; font-weight: 600; }
+  .t-purple { color: #8b5cf6; font-weight: 600; }
+  .t-pink { color: #c026d3; font-weight: 600; }
+  .t-blue { color: var(--blue); font-weight: 700; }
+  .dot-sep { margin: 0 5px; color: #cbd5e1; }
+
+  /* Calendar + Trend Row */
+  .cal-trend-grid {
+    display: grid; grid-template-columns: minmax(360px, 44%) minmax(0, 1fr); gap: 16px;
+  }
+  @media (max-width: 980px) { .cal-trend-grid { grid-template-columns: 1fr; } }
+  .panel-pad { padding: 16px 18px 18px; }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    flex-wrap: wrap; margin-bottom: 14px;
+  }
+  .panel-title { font-size: 14.5px; font-weight: 700; color: var(--text); display: inline-flex; align-items: center; gap: 7px; }
+  .panel-tip { font-size: 12px; color: var(--text-muted); }
+
+  /* Calendar Grid */
+  .cal-weekdays {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 8px;
+    text-align: center; font-size: 12px; color: var(--text-muted); font-weight: 600;
+  }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .cal-cell {
+    min-height: 62px; border-radius: 11px; padding: 6px 7px;
+    border: 1.5px solid #eef2f7; background: #fafcff;
+    display: flex; flex-direction: column; justify-content: space-between;
+    cursor: pointer; transition: all 0.14s ease; user-select: none; position: relative;
+  }
+  .cal-cell.blank { visibility: hidden; pointer-events: none; }
+  .cal-cell:hover { border-color: #b7d4f7; transform: translateY(-1px); }
+  .cal-cell.has-data { background: #d6e9fa; border-color: #c6e0f7; }
+  .cal-cell.has-data.lvl-1 { background: #e3f0fb; border-color: #d2e6f8; }
+  .cal-cell.has-data.lvl-2 { background: #d2e7f9; border-color: #bedcf6; }
+  .cal-cell.has-data.lvl-3 { background: #c2dff8; border-color: #abd2f5; }
+  .cal-cell.selected {
+    border-color: var(--blue) !important;
+    box-shadow: 0 0 0 2px rgba(37, 137, 245, 0.18);
+  }
+  .cal-top { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
+  .cal-day { font-size: 13px; font-weight: 700; color: var(--text); line-height: 1; }
+  .cal-cell.selected .cal-day { color: var(--blue-deep); }
+  .cal-dots { display: inline-flex; align-items: center; gap: 3px; }
+  .cal-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+  .cal-dot.gold { background: #eab308; }
+  .cal-dot.purple { background: #a855f7; }
+  .cal-dot.radiant { background: #ec4899; }
+  .cal-cnt { font-size: 11px; font-weight: 600; color: #36506c; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* Segmented Switch */
+  .seg-group {
+    display: inline-flex; align-items: center; gap: 2px;
+    background: #f2f5fa; border: 1px solid #e6ecf5; border-radius: 999px; padding: 3px;
+  }
+  .seg-btn {
+    border: none; background: transparent; color: var(--text-sec);
+    padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  }
+  .seg-btn:hover { color: var(--text); background: rgba(255,255,255,0.65); }
+  .seg-btn.active {
+    background: #e6f2ff; color: var(--blue); box-shadow: 0 1px 2px rgba(37,137,245,0.12);
+  }
+
+  /* Trend Chart */
+  .trend-meta {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 12px; font-size: 13px; color: var(--text-sec);
+  }
+  .trend-meta .val { font-size: 14px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+  .filter-chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px;
+    background: var(--blue-soft); color: var(--blue-deep); border: 1px solid #bdd9fc;
+    border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .trend-chart {
+    height: 280px; padding: 18px 8px 6px;
+    display: flex; align-items: flex-end; gap: 4px;
+    border-bottom: 1.5px dashed #e2e8f0;
+    position: relative;
+  }
+  .trend-col {
+    flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end;
+    align-items: center; cursor: pointer; position: relative; min-width: 6px;
+  }
+  .trend-bar {
+    width: 100%; max-width: 16px; border-radius: 5px 5px 2px 2px;
+    background: var(--blue-bar); transition: height 0.22s ease, background 0.14s ease;
+    min-height: 0;
+  }
+  .trend-col:hover .trend-bar { background: #5aa3ef; }
+  .trend-col.selected .trend-bar { background: var(--blue); }
+  .trend-col.empty { cursor: default; }
+  .trend-empty {
+    width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+    color: var(--text-muted); font-size: 13px;
+  }
+
+  /* Day Detail (Fig 2) */
+  .detail-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 15px 18px; border-bottom: 1px solid var(--border);
+  }
+  .detail-head h3 { margin: 0; font-size: 15px; font-weight: 800; display: inline-flex; align-items: center; gap: 8px; }
+  .detail-body { padding: 14px 18px 18px; }
+
+  .mode-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .mode-pill {
+    border: 1px solid var(--border); background: #f8fafd; color: var(--text-sec);
+    padding: 5px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .mode-pill:hover { background: #eef4fc; color: var(--text); }
+  .mode-pill.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+  .summary-box {
+    border: 1px solid #e7edf5; border-radius: 12px; padding: 14px 16px;
+    background: #fcfdff; margin-bottom: 16px;
+  }
+  .summary-box-hd {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    flex-wrap: wrap; margin-bottom: 12px;
+  }
+  .summary-box-title { font-size: 13px; font-weight: 600; color: var(--text-sec); display: inline-flex; align-items: center; gap: 6px; }
+  .rarity-totals { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+  .rarity-badge {
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px;
+    border-radius: 999px; font-size: 12px; font-weight: 700;
+  }
+  .rarity-badge.gold { background: var(--gold-bg); color: #b45309; border: 1px solid var(--gold-border); }
+  .rarity-badge.purple { background: var(--purple-bg); color: #7c3aed; border: 1px solid var(--purple-border); }
+
+  /* Species Pills (Fig 2 exact look) */
+  .species-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sp-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+    background: #f8fafd; border: 1px solid #e4ebf3; color: var(--text);
+    cursor: pointer; transition: all 0.13s ease; user-select: none;
+  }
+  .sp-pill:hover { transform: translateY(-1px); border-color: #b5d2f6; }
+  .sp-pill .cnt { color: var(--blue); font-weight: 700; }
+  .sp-pill.gold { background: var(--gold-bg); border-color: var(--gold-border); color: #9a5204; }
+  .sp-pill.gold .cnt { color: #b45309; }
+  .sp-pill.purple { background: var(--purple-bg); border-color: var(--purple-border); color: #6d28d9; }
+  .sp-pill.purple .cnt { color: #7c3aed; }
+  .sp-pill.active { box-shadow: 0 0 0 2px var(--blue); border-color: var(--blue); }
+  .sp-mark {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 17px; height: 17px; border-radius: 50%; font-size: 10.5px; font-weight: 800; color: #fff;
+  }
+  .sp-mark.gold { background: #eab308; }
+  .sp-mark.purple { background: #9333ea; }
+  .sp-rad { font-size: 11px; color: #d946ef; margin-left: 1px; }
+
+  /* Session Timeline Cards (Fig 2) */
+  .session-list { display: flex; flex-direction: column; gap: 12px; }
+  .sess-card {
+    border: 1px solid #e7edf5; border-radius: 12px; padding: 14px 16px; background: #fff;
+  }
+  .sess-row1 { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-bottom: 6px; }
+  .sess-time { font-family: var(--mono); font-size: 12.5px; color: var(--text-muted); }
+  .sess-mode {
+    display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 6px;
+    background: var(--blue-soft); color: var(--blue-deep); font-size: 12px; font-weight: 700;
+  }
+  .sess-main { font-size: 14px; font-weight: 700; color: var(--text); }
+  .sess-status {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px;
+    border-radius: 999px; font-size: 11.5px; font-weight: 700;
+  }
+  .sess-status.running { background: #e8f3ff; color: var(--blue); }
+  .sess-status.completed { background: var(--green-soft); color: var(--green); }
+  .sess-status.stopped { background: #f1f5f9; color: var(--text-muted); }
+  .sess-row2 {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    font-size: 12.5px; color: var(--text-muted); margin-bottom: 10px;
+  }
+
+  /* All-time Ranking (Fig 3) */
+  .rank-card { padding: 18px 20px 20px; }
+  .rank-head h3 { margin: 0 0 4px; font-size: 15.5px; font-weight: 800; }
+  .rank-head p { margin: 0 0 14px; font-size: 12.5px; color: var(--text-muted); }
+  .rank-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+  .rank-search {
+    width: 190px; border-radius: 999px; padding: 6px 14px; background: #f8fafd;
+  }
+  .rank-list { display: flex; flex-direction: column; gap: 16px; }
+  .rank-item-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    flex-wrap: wrap; margin-bottom: 6px;
+  }
+  .rank-left { display: flex; align-items: center; gap: 8px; }
+  .rank-no { font-family: var(--mono); font-size: 12.5px; color: var(--text-muted); min-width: 28px; }
+  .rank-name { font-size: 14px; font-weight: 700; color: var(--text); }
+  .rank-name.gold { color: #b45309; }
+  .rank-name.purple { color: #7c3aed; }
+  .radiant-tag {
+    display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 6px;
+    font-size: 11px; font-weight: 700;
+    background: linear-gradient(90deg, #fce7f3, #ede9fe);
+    color: #9333ea; border: 1px solid #e9d5ff;
+  }
+  .rank-right { display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .rank-right .num { color: var(--blue); font-weight: 800; }
+  .rank-bar-track { width: 100%; height: 6px; background: #edf2f8; border-radius: 999px; overflow: hidden; }
+  .rank-bar-fill { height: 100%; background: var(--blue); border-radius: 999px; transition: width 0.25s ease; }
+
+  .empty { text-align: center; color: var(--text-muted); padding: 30px 12px; font-size: 13px; }
+
+  /* Log Modal */
+  .modal-mask {
+    position: fixed; inset: 0; z-index: 900; background: rgba(15, 23, 42, 0.42);
+    backdrop-filter: blur(3px); display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-mask.open { display: flex; }
+  .modal-box {
+    width: min(1060px, 96vw); max-height: 86vh; background: #fff;
+    border-radius: 16px; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.24);
     display: flex; flex-direction: column; overflow: hidden;
   }
-  .card-hd {
-    padding: 12px 16px; border-bottom: 1px solid var(--border);
+  .modal-hd {
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
     display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-    background: rgba(11, 17, 26, 0.35);
   }
-  .card-hd h2 { margin: 0; font-size: 15px; font-weight: 700; }
-  .card-bd { padding: 12px 16px; overflow: auto; }
-
-  /* Tables */
-  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid rgba(148, 179, 214, 0.08); }
-  th { font-size: 12px; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
-  tr:hover td { background: rgba(255, 255, 255, 0.02); }
-  td.num, th.num { text-align: right; }
-  .tag {
-    display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600;
-    margin-left: 6px; vertical-align: middle;
-  }
-  .tag.gold { background: var(--amber-soft); color: #ffd67a; }
-  .tag.purple { background: var(--purple-soft); color: #d8b5ff; }
-  .tag.radiant { background: var(--accent-soft); color: #8af3e7; }
-  .tag.status-running { background: var(--green-soft); color: #8af0b6; }
-  .tag.status-stopped { background: rgba(148, 179, 214, 0.14); color: #b5c6da; }
-  .tag.status-completed { background: var(--blue-soft); color: #9ac5ff; }
-  .bar-wrap { width: 90px; height: 6px; background: rgba(255,255,255,0.06); border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle; }
-  .bar-fill { height: 100%; background: linear-gradient(90deg, var(--blue), var(--accent)); border-radius: 999px; }
-
-  /* Logs */
-  .log-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-  .log-sources { display: flex; gap: 6px; flex-wrap: wrap; }
-  .src-btn.active { background: var(--accent-soft); border-color: var(--border-strong); color: #9bf5eb; }
+  .modal-hd h3 { margin: 0; font-size: 15px; font-weight: 800; }
+  .modal-bd { padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; flex: 1; }
   .log-box {
-    background: #080d14; border: 1px solid var(--border); border-radius: var(--radius);
+    background: #0f172a; color: #dbe7f5; border-radius: 10px;
     font-family: var(--mono); font-size: 12.5px; line-height: 1.55;
-    padding: 12px 14px; height: 64vh; overflow-y: auto; white-space: pre-wrap; word-break: break-word;
+    padding: 12px 14px; height: 58vh; overflow-y: auto; white-space: pre-wrap; word-break: break-word;
   }
-  .log-line { padding: 1px 0; border-bottom: 1px solid rgba(255,255,255,0.02); }
-  .log-line .ts { color: #617996; margin-right: 8px; }
-  .log-line.lvl-ok { color: #7ae9a7; }
-  .log-line.lvl-env { color: #7bdff6; }
-  .log-line.lvl-warn { color: #ffd479; }
-  .log-line.lvl-err { color: #ff8c98; }
-  .log-line.lvl-info { color: #cfdceb; }
-
-  /* Config */
-  .cfg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
-  @media (max-width: 1020px) { .cfg-grid { grid-template-columns: 1fr; } }
-  .field { margin-bottom: 12px; }
-  .field label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 4px; }
-  .field input[type="number"], .field select { width: 100%; }
-  .chk-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 13px; cursor: pointer; }
-  .chk-row input { width: auto; accent-color: var(--accent); cursor: pointer; }
-  .cfg-note { font-size: 12px; color: var(--text-muted); margin-bottom: 14px; }
-  .empty { text-align: center; color: var(--text-dim); padding: 36px 12px; }
+  .log-line { padding: 1px 0; }
+  .log-line .ts { color: #64748b; margin-right: 8px; }
+  .log-line.lvl-ok { color: #6ee7b7; }
+  .log-line.lvl-env { color: #7dd3fc; }
+  .log-line.lvl-warn { color: #fcd34d; }
+  .log-line.lvl-err { color: #fda4af; }
 
   /* Toast */
   #toast {
-    position: fixed; right: 24px; bottom: 24px; z-index: 999;
+    position: fixed; right: 24px; bottom: 24px; z-index: 1000;
     padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 600;
-    background: #172638; border: 1px solid var(--border-strong); color: #c7fff7;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.45); opacity: 0; transform: translateY(10px);
-    transition: all 0.2s ease; pointer-events: none;
+    background: #1e293b; color: #f8fafc; box-shadow: 0 10px 28px rgba(15,23,42,0.28);
+    opacity: 0; transform: translateY(10px); transition: all 0.2s ease; pointer-events: none;
   }
   #toast.show { opacity: 1; transform: translateY(0); }
-  #toast.err { border-color: rgba(242, 95, 109, 0.55); color: #ffadb6; }
+  #toast.err { background: #be123c; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header class="topbar">
+  <!-- GLOBAL HEADER -->
+  <header class="card topbar">
     <div class="brand">
       <img src="/icon.png" alt="TideKit" onerror="this.style.display='none'">
       <div>
@@ -211,7 +477,7 @@
         <div class="sub">
           <span id="statusPill" class="pill"><span class="dot"></span><span id="statusText">连接中...</span></span>
           <span id="sessionInfo">Session -</span>
-          <span id="envBadge" class="pill" style="display:none"></span>
+          <span id="envBadge" class="pill env" style="display:none"></span>
         </div>
       </div>
     </div>
@@ -225,14 +491,15 @@
       <button id="btnStop" class="warn" onclick="stopTask(false)">⏹ 安全停止</button>
       <button id="btnForce" class="danger" onclick="stopTask(true)">✖ 强停</button>
       <button id="btnAutoRefresh" onclick="toggleAutoRefresh()">↻ 自动刷新: 开</button>
+      <button onclick="openLogModal()" title="查看 Runner 与底层日志">📜 实时日志</button>
     </div>
   </header>
 
-  <div class="tabs">
+  <!-- NAVIGATION -->
+  <div class="tabs-bar">
     <div class="tab-group">
-      <button class="tab-btn active" data-tab="stats" onclick="switchTab('stats')">📊 渔获与产物统计</button>
-      <button class="tab-btn" data-tab="logs" onclick="switchTab('logs')">📜 实时日志</button>
-      <button class="tab-btn" data-tab="config" onclick="switchTab('config')">⚙️ 任务配置</button>
+      <button class="tab-btn active" data-tab="overview" onclick="switchTab('overview')">🎛️ 概览与配置</button>
+      <button class="tab-btn" data-tab="diary" onclick="switchTab('diary')">📅 渔获日报</button>
     </div>
     <div class="live-bar" title="最新一条任务动态">
       <span>最新动态</span>
@@ -240,28 +507,42 @@
     </div>
   </div>
 
-  <!-- TAB 1: STATS -->
-  <section id="tab-stats" class="section active">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+  <!-- ============ TAB 1: OVERVIEW + TASK CONFIG ============ -->
+  <section id="tab-overview" class="section active">
+    <div class="toolbar-row">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <label style="font-size:13px;color:var(--text-muted)">统计范围</label>
+        <label style="font-size:13px;font-weight:600;color:var(--text-sec)">统计范围</label>
         <select id="daySelect" onchange="loadOverview()"></select>
-        <span id="rangeNote" style="font-size:12px;color:var(--text-dim)"></span>
+        <span id="rangeNote" style="font-size:12px;color:var(--text-muted)"></span>
       </div>
-      <div style="display:flex;gap:8px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button onclick="copyReportText()">📋 复制文本日报</button>
         <button onclick="downloadReportText()">⬇ 导出 TXT</button>
         <button onclick="loadOverview()">↻ 立即刷新</button>
       </div>
     </div>
 
-    <div class="kpi-grid">
-      <div class="kpi accent"><div class="label">总收获数</div><div id="kCatches" class="val">0</div><div id="kCasts" class="hint">抛竿 0 · 命中率 -</div></div>
-      <div class="kpi gold"><div class="label">估算总收益</div><div id="kGold" class="val">0</div><div id="kUnpriced" class="hint">按基础售价估算</div></div>
-      <div class="kpi green"><div class="label">平均速率</div><div id="kRate" class="val">0 /h</div><div id="kDuration" class="hint">累计耗时 0 分</div></div>
-      <div class="kpi purple"><div class="label">金 / 紫品质</div><div id="kRarity" class="val">0 / 0</div><div id="kRadiant" class="hint">闪光 0 · 新品 0</div></div>
-      <div class="kpi"><div class="label">自动吃食物</div><div id="kEats" class="val">0 次</div><div id="kSpeciesCnt" class="hint">品种 0 种</div></div>
-      <div class="kpi"><div class="label">未识别条目</div><div id="kUnknown" class="val">0</div><div id="kSessionsCnt" class="hint">场次 0 场</div></div>
+    <div class="kpi-grid-4">
+      <div class="kpi-card c-blue">
+        <div class="label">总收获数</div>
+        <div id="kCatches" class="val">0</div>
+        <div id="kCasts" class="hint">抛竿 0 · 命中率 -</div>
+      </div>
+      <div class="kpi-card c-gold">
+        <div class="label">估算总收益</div>
+        <div id="kGold" class="val">0</div>
+        <div id="kUnpriced" class="hint">按基础售价估算</div>
+      </div>
+      <div class="kpi-card c-green">
+        <div class="label">平均速率</div>
+        <div id="kRate" class="val">0 /h</div>
+        <div id="kDuration" class="hint">累计耗时 0 分</div>
+      </div>
+      <div class="kpi-card c-purple">
+        <div class="label">金 / 紫品质</div>
+        <div id="kRarity" class="val">0 / 0</div>
+        <div id="kRadiant" class="hint">焕彩 0 · 新图鉴 0</div>
+      </div>
     </div>
 
     <div class="mode-row">
@@ -279,134 +560,282 @@
       </div>
     </div>
 
-    <div class="split">
+    <!-- MERGED TASK CONFIG -->
+    <div class="card cfg-panel" style="margin-bottom:14px;">
+      <div class="cfg-header" style="margin-bottom:0;padding-bottom:0;border-bottom:none;">
+        <div>
+          <h2>⏰ 每日 06:30 晨间自动启动</h2>
+          <div class="note">自动唤醒电脑并启动桌面分身（最低画质 1280×720 · 核显运行），切换后立即记住并与托盘守护同步。</div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <select id="morningTaskSel" onchange="saveMorningConfig()" style="min-width:170px;font-weight:600;">
+            <option value="fishing_coastal">🌊 海岸巡逻钓海鱼</option>
+            <option value="fishing_river">🏞️ 河鱼渔场钓河鱼</option>
+            <option value="beachcombing">🦀 海岸自动赶海</option>
+          </select>
+          <label class="chk-row" style="margin:0"><input id="morningPausedChk" type="checkbox" onchange="saveMorningConfig()"> 暂停 06:30 唤醒</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card cfg-panel">
+      <div class="cfg-header">
+        <div>
+          <h2>⚙️ 任务配置</h2>
+          <div class="note">修改后点击「保存配置」原子写入 <code>config/suite_config.json</code>，下次启动任务生效。默认自动吃食物并记录产物。</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button onclick="loadConfig()">↻ 重新加载</button>
+          <button class="primary" onclick="saveConfig()">💾 保存配置</button>
+        </div>
+      </div>
+      <div class="cfg-grid" id="cfgGrid"></div>
+    </div>
+  </section>
+
+  <!-- ============ TAB 2: FISHING DIARY ============ -->
+  <section id="tab-diary" class="section">
+    <div class="diary-stack">
+      <!-- Fig 1 Top Header -->
+      <div class="card diary-head">
+        <div class="diary-title-wrap">
+          <span class="diary-title">📅 渔获日报</span>
+          <span class="diary-sub">按游戏日（06:00 刷新）按天汇总钓鱼效率与鱼种产出</span>
+        </div>
+        <div class="diary-actions">
+          <div class="month-switcher">
+            <button onclick="shiftMonth(-1)" title="上个月">&lt;</button>
+            <span id="dMonthLabel" class="month-label">---- 年 -- 月</span>
+            <button onclick="shiftMonth(1)" title="下个月">&gt;</button>
+          </div>
+          <button class="pill-btn" onclick="jumpToToday()">今天</button>
+          <button class="pill-btn" onclick="exportDiaryMonth()">⬇ 导出</button>
+          <button class="pill-btn" onclick="clearDiaryStats()">🗑 清空</button>
+          <button class="pill-btn" onclick="loadDiary(true)">↻ 刷新</button>
+        </div>
+      </div>
+
+      <!-- Fig 1 Monthly 4 KPIs -->
+      <div class="kpi-grid-4" style="margin-bottom:0">
+        <div class="kpi-card">
+          <div class="label">本月钓获总数</div>
+          <div class="val"><span id="mCatches">0</span><small>条</small></div>
+          <div id="mCatchesMeta" class="hint">金色 0 · 紫色 0 · 焕彩 0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="label">本月抛竿与成功率</div>
+          <div class="val"><span id="mCasts">0</span><small>竿</small></div>
+          <div id="mCastsMeta" class="hint">收竿率 0% · 跑鱼 0 · 超时 0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="label">本月钓鱼时长与效率</div>
+          <div id="mDuration" class="val" style="font-size:22px;">0 分钟</div>
+          <div id="mDurationMeta" class="hint">平均 0 条/小时 · 活跃 0 天</div>
+        </div>
+        <div class="kpi-card">
+          <div class="label">本月高频鱼种</div>
+          <div id="mTopSpecies" class="val" style="font-size:22px;">-</div>
+          <div id="mSpeciesMeta" class="hint">已累计识别 0 种鱼类</div>
+        </div>
+      </div>
+
+      <!-- Fig 1 Calendar + Trend -->
+      <div class="cal-trend-grid">
+        <div class="card panel-pad">
+          <div class="panel-head">
+            <span id="calTitle" class="panel-title">📆 每日渔获</span>
+            <span class="panel-tip">点击日期查看当日流水</span>
+          </div>
+          <div class="cal-weekdays">
+            <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+          </div>
+          <div id="calGrid" class="cal-grid"></div>
+        </div>
+
+        <div class="card panel-pad">
+          <div class="panel-head">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="panel-title">🔥 每日钓获与效率趋势</span>
+              <span id="trendFilterChip" class="filter-chip" style="display:none" onclick="setSpeciesFilter('')"></span>
+            </div>
+            <div class="seg-group" id="trendMetricSeg">
+              <button class="seg-btn active" data-metric="catches" onclick="setTrendMetric('catches')">钓获</button>
+              <button class="seg-btn" data-metric="purpleGold" onclick="setTrendMetric('purpleGold')">紫金</button>
+              <button class="seg-btn" data-metric="duration" onclick="setTrendMetric('duration')">时长</button>
+              <button class="seg-btn" data-metric="rate" onclick="setTrendMetric('rate')">效率</button>
+            </div>
+          </div>
+          <div class="trend-meta">
+            <span id="trendDateLabel">-</span>
+            <span id="trendValLabel" class="val">0 条</span>
+          </div>
+          <div id="trendChart" class="trend-chart"></div>
+        </div>
+      </div>
+
+      <!-- Fig 2 Selected Day Details -->
       <div class="card">
-        <div class="card-hd">
-          <h2>🐟 产物明细排行</h2>
-          <div style="display:flex;gap:8px;align-items:center;">
-            <input id="speciesSearch" type="text" placeholder="搜索鱼种 / 海产..." oninput="renderSpecies()" style="width:160px;padding:5px 10px;">
-            <select id="speciesSort" onchange="renderSpecies()" style="padding:5px 8px;">
-              <option value="count">按数量排序</option>
-              <option value="value">按估算收益排序</option>
-              <option value="rarity">按品质排序</option>
-            </select>
+        <div class="detail-head">
+          <h3 id="dayDetailTitle">🐟 ---- 渔获明细</h3>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="color:var(--text-muted);font-size:13px;">筛选</span>
+            <select id="daySpeciesSelect" onchange="setSpeciesFilter(this.value)" style="min-width:150px;"></select>
           </div>
         </div>
-        <div class="card-bd" style="max-height:460px;">
-          <table>
-            <thead>
-              <tr><th>名称</th><th class="num">数量</th><th class="num">单价</th><th class="num">小计</th><th class="num">占比</th></tr>
-            </thead>
-            <tbody id="speciesBody"></tbody>
-          </table>
+        <div class="detail-body">
+          <div id="dayModePills" class="mode-pills"></div>
+
+          <div class="summary-box">
+            <div class="summary-box-hd">
+              <span class="summary-box-title">🐟 当日钓获鱼种汇总（点击可筛选趋势）</span>
+              <div id="dayRarityTotals" class="rarity-totals"></div>
+            </div>
+            <div id="daySpeciesPills" class="species-pills"></div>
+          </div>
+
+          <div id="daySessionList" class="session-list"></div>
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-hd">
-          <h2>🕒 作业场次流水</h2>
-          <span id="sessionCountBadge" style="font-size:12px;color:var(--text-muted)">共 0 场</span>
+      <!-- Fig 3 All-Time 4 KPIs -->
+      <div class="kpi-grid-4" style="margin-bottom:0">
+        <div class="kpi-card">
+          <div class="label">🐟 累计钓获总数</div>
+          <div class="val"><span id="aCatches">0</span><small>条</small></div>
+          <div id="aCatchesMeta" class="hint">金色 0 · 紫色 0 · 焕彩 0</div>
         </div>
-        <div class="card-bd" style="max-height:460px;">
-          <table>
-            <thead>
-              <tr><th>开始时间</th><th>模式</th><th class="num">收获</th><th class="num">速率</th><th>状态</th></tr>
-            </thead>
-            <tbody id="sessionsBody"></tbody>
-          </table>
+        <div class="kpi-card">
+          <div class="label">🕒 累计垂钓时长与效率</div>
+          <div id="aDuration" class="val" style="font-size:22px;">0 分钟</div>
+          <div id="aDurationMeta" class="hint">平均 0 条/时 · 单轮最佳 0 条/时</div>
+        </div>
+        <div class="kpi-card">
+          <div class="label">📅 相伴与垂钓场次</div>
+          <div class="val"><span id="aSessions">0</span><small>次垂钓</small></div>
+          <div id="aSessionsMeta" class="hint">已记录 0 天（活跃 0 天） · 综合收竿率 0%</div>
+        </div>
+        <div class="kpi-card">
+          <div class="label">🔖 已识别鱼种收藏</div>
+          <div class="val"><span id="aSpecies">0</span><small>种</small></div>
+          <div id="aSpeciesMeta" class="hint">金色 0 种 · 紫色 0 种 · 已识 0 条</div>
         </div>
       </div>
-    </div>
-  </section>
 
-  <!-- TAB 2: LOGS -->
-  <section id="tab-logs" class="section">
-    <div class="log-toolbar">
-      <div class="log-sources">
-        <button class="src-btn active" data-src="runner" onclick="setLogSource('runner')">Runner 任务日志</button>
-        <button class="src-btn" data-src="pipeline" onclick="setLogSource('pipeline')">一键启动流水线</button>
-        <button class="src-btn" data-src="autoenter" onclick="setLogSource('autoenter')">自动进游日志</button>
-        <button class="src-btn" data-src="framework" onclick="setLogSource('framework')">MaaFramework 底层</button>
+      <!-- Fig 3 All-Time Species Ranking -->
+      <div class="card rank-card">
+        <div class="rank-head">
+          <h3>全周期鱼种排行榜</h3>
+          <p>统计全部钓鱼与赶海模式累计识别到的物种数量与占比，并高亮紫色与金色品质鱼种。</p>
+        </div>
+        <div class="rank-tools">
+          <input id="rankSearch" class="rank-search" type="text" placeholder="🔍 搜索鱼名..." oninput="renderRanking()">
+          <div class="seg-group" id="rankFilterSeg">
+            <button class="seg-btn active" data-filter="all" onclick="setRankFilter('all')">全部</button>
+            <button class="seg-btn" data-filter="pg" onclick="setRankFilter('pg')">紫·金</button>
+            <button class="seg-btn" data-filter="gold" onclick="setRankFilter('gold')">金色</button>
+            <button class="seg-btn" data-filter="purple" onclick="setRankFilter('purple')">紫色</button>
+            <button class="seg-btn" data-filter="radiant" onclick="setRankFilter('radiant')">焕彩</button>
+          </div>
+          <div class="seg-group" id="rankSortSeg">
+            <button class="seg-btn active" data-sort="count" onclick="setRankSort('count')">按数量</button>
+            <button class="seg-btn" data-sort="rarity" onclick="setRankSort('rarity')">按品质</button>
+            <button class="seg-btn" data-sort="recent" onclick="setRankSort('recent')">按最近</button>
+          </div>
+        </div>
+        <div id="rankList" class="rank-list"></div>
       </div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <input id="logFilter" type="text" placeholder="过滤关键字（如 env / 钓获 / failed）" oninput="renderLogs()" style="width:230px;">
-        <select id="logLines" onchange="loadLogs()">
-          <option value="150">最近 150 行</option>
-          <option value="300" selected>最近 300 行</option>
-          <option value="600">最近 600 行</option>
-        </select>
-        <label class="chk-row" style="margin:0"><input id="chkScroll" type="checkbox" checked> 自动滚底</label>
-        <button onclick="loadLogs()">↻ 刷新日志</button>
-      </div>
-    </div>
-    <div id="logBox" class="log-box">正在加载日志...</div>
-  </section>
-
-  <!-- TAB 3: CONFIG -->
-  <section id="tab-config" class="section">
-    <div class="cfg-note">
-      修改后点击「保存配置」原子写入 <code>config/suite_config.json</code>，将在下次启动任务时生效。默认始终开启「自动吃食物」与「记录产物」。
-    </div>
-    <div class="cfg-grid" id="cfgGrid"></div>
-    <div style="display:flex;gap:10px;align-items:center;">
-      <button class="primary" onclick="saveConfig()">💾 保存配置</button>
-      <button onclick="loadConfig()">↻ 重新加载</button>
     </div>
   </section>
 </div>
+
+<!-- REALTIME LOG MODAL -->
+<div id="logModal" class="modal-mask" onclick="if(event.target===this)closeLogModal()">
+  <div class="modal-box">
+    <div class="modal-hd">
+      <h3>📜 实时运行日志</h3>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div class="seg-group">
+          <button class="seg-btn active" data-src="runner" onclick="setLogSource('runner')">Runner 任务日志</button>
+          <button class="seg-btn" data-src="pipeline" onclick="setLogSource('pipeline')">一键流水线</button>
+          <button class="seg-btn" data-src="autoenter" onclick="setLogSource('autoenter')">自动进游</button>
+          <button class="seg-btn" data-src="framework" onclick="setLogSource('framework')">MaaFramework</button>
+        </div>
+        <button class="ghost" onclick="closeLogModal()">✕ 关闭</button>
+      </div>
+    </div>
+    <div class="modal-bd">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <input id="logFilter" type="text" placeholder="过滤关键字（如 env / 钓获 / failed）" oninput="renderLogs()" style="width:260px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <select id="logLines" onchange="loadLogs()">
+            <option value="150">最近 150 行</option>
+            <option value="300" selected>最近 300 行</option>
+            <option value="600">最近 600 行</option>
+          </select>
+          <label class="chk-row" style="margin:0"><input id="chkScroll" type="checkbox" checked> 自动滚底</label>
+          <button onclick="loadLogs()">↻ 刷新</button>
+        </div>
+      </div>
+      <div id="logBox" class="log-box">正在加载日志...</div>
+    </div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script>
-let currentTab = 'stats';
+let currentTab = 'overview';
 let autoRefresh = true;
-let logSource = 'runner';
-let latestOverview = null;
-let latestLogs = [];
-let latestConfig = null;
 let selectedDay = 'today';
+let latestOverview = null;
+let latestConfig = null;
+
+// Diary state
+let diaryMonth = '';       // YYYY-MM
+let diarySelectedDate = ''; // YYYY-MM-DD
+let diaryHoverDate = '';
+let diaryData = null;
+let trendMetric = 'catches'; // catches | purpleGold | duration | rate
+let dayModeFilter = 'all';
+let daySpeciesFilter = '';
+let rankFilter = 'all';
+let rankSort = 'count';
+
+// Logs modal state
+let logModalOpen = false;
+let logSource = 'runner';
+let latestLogs = [];
 
 const TASK_META = {
-  fishing_coastal: { title: '🌊 海岸巡逻钓海鱼', hasQuality: true, hasCoast: true },
-  fishing_river:   { title: '🏞️ 河鱼渔场钓河鱼', hasQuality: true, hasRiver: true },
-  beachcombing:    { title: '🦀 海岸自动赶海',   hasQuality: false, hasBeach: true },
+  fishing_coastal: { title: '🌊 海岸巡逻钓海鱼', hasQuality: true },
+  fishing_river:   { title: '🏞️ 河鱼渔场钓河鱼', hasQuality: true },
+  beachcombing:    { title: '🦀 海岸自动赶海',   hasBeach: true },
 };
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function fmtNum(n) { return Number(n || 0).toLocaleString('zh-CN'); }
-function fmtDur(secs) {
+function fmtDurLong(secs) {
   secs = Math.max(0, Math.floor(secs || 0));
   const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), s = secs % 60;
-  if (h > 0) return `${h}小时${m}分`;
-  if (m > 0) return `${m}分${s}秒`;
-  return `${s}秒`;
+  if (h > 0) return `${h} 小时 ${m} 分钟`;
+  if (m > 0) return `${m} 分钟 ${s} 秒`;
+  return `${s} 秒`;
+}
+function fmtDurCompact(secs) {
+  secs = Math.max(0, Math.floor(secs || 0));
+  const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), s = secs % 60;
+  if (h > 0) return `${h} 小时 ${m} 分钟`;
+  if (m > 0) return `${m} 分钟`;
+  return `${s} 秒`;
 }
 function showToast(msg, isErr = false) {
   const el = document.getElementById('toast');
   el.textContent = msg;
   el.className = isErr ? 'show err' : 'show';
   clearTimeout(el._t);
-  el._t = setTimeout(() => el.className = '', 2600);
-}
-
-function switchTab(tab) {
-  currentTab = tab;
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.id === 'tab-' + tab));
-  if (tab === 'logs') loadLogs();
-  if (tab === 'config' && !latestConfig) loadConfig();
-}
-
-function toggleAutoRefresh() {
-  autoRefresh = !autoRefresh;
-  document.getElementById('btnAutoRefresh').textContent = `↻ 自动刷新: ${autoRefresh ? '开' : '关'}`;
-}
-
-function setLogSource(src) {
-  logSource = src;
-  document.querySelectorAll('.src-btn').forEach(b => b.classList.toggle('active', b.dataset.src === src));
-  loadLogs();
+  el._t = setTimeout(() => el.className = '', 2800);
 }
 
 async function api(url, opts) {
@@ -418,6 +847,19 @@ async function api(url, opts) {
   return data;
 }
 
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.id === 'tab-' + tab));
+  if (tab === 'diary') loadDiary(false);
+}
+
+function toggleAutoRefresh() {
+  autoRefresh = !autoRefresh;
+  document.getElementById('btnAutoRefresh').textContent = `↻ 自动刷新: ${autoRefresh ? '开' : '关'}`;
+}
+
+/* ================= OVERVIEW + CONFIG ================= */
 async function loadOverview() {
   const sel = document.getElementById('daySelect');
   if (sel.value) selectedDay = sel.value;
@@ -426,7 +868,7 @@ async function loadOverview() {
     latestOverview = data;
     renderHeader(data);
     renderDaySelect(data);
-    renderStats(data);
+    renderOverviewStats(data);
   } catch (e) {
     document.getElementById('statusText').textContent = '连接异常';
   }
@@ -437,10 +879,9 @@ function renderHeader(data) {
   const pill = document.getElementById('statusPill');
   const txt = document.getElementById('statusText');
   const state = rt.state || 'idle';
-  const taskLabel = rt.taskLabel || '';
   pill.className = 'pill ' + (state === 'running' ? 'running' : state === 'failed' ? 'failed' : (state === 'starting' || state === 'connecting' || state === 'stopping') ? 'starting' : '');
   const stateCn = { running: '运行中', starting: '启动中', connecting: '连接中', stopping: '停止中', failed: '异常', stopped: '已停止', completed: '已完成', idle: '待命' }[state] || state;
-  txt.textContent = taskLabel ? `${taskLabel} · ${stateCn}` : stateCn;
+  txt.textContent = rt.taskLabel ? `${rt.taskLabel} · ${stateCn}` : stateCn;
 
   document.getElementById('sessionInfo').textContent = rt.hostAttached
     ? `分身 S${rt.childSessionId || '-'} · 游戏${rt.gameRunning ? '运行中' : '未启动'}${rt.runnerPid ? ' · PID ' + rt.runnerPid : ''}`
@@ -481,7 +922,7 @@ function renderDaySelect(data) {
   document.getElementById('rangeNote').textContent = data.rangeLabel || '';
 }
 
-function renderStats(data) {
+function renderOverviewStats(data) {
   const s = data.summary || {};
   document.getElementById('kCatches').textContent = fmtNum(s.totalCatches);
   const hitRate = s.totalCasts > 0 ? ((s.totalCatches / s.totalCasts) * 100).toFixed(1) + '%' : '-';
@@ -489,111 +930,20 @@ function renderStats(data) {
   document.getElementById('kGold').textContent = fmtNum(s.estimatedPrice);
   document.getElementById('kUnpriced').textContent = s.unpriced > 0 ? `另有 ${s.unpriced} 条未匹配售价` : '全部已按基础售价估值';
   document.getElementById('kRate').textContent = `${Number(s.catchesPerHour || 0).toFixed(1)} /h`;
-  document.getElementById('kDuration').textContent = `累计耗时 ${fmtDur(s.durationSecs)}`;
+  document.getElementById('kDuration').textContent = `累计耗时 ${fmtDurCompact(s.durationSecs)}`;
   document.getElementById('kRarity').textContent = `${fmtNum(s.goldRarityCatches)} / ${fmtNum(s.purpleCatches)}`;
-  document.getElementById('kRadiant').textContent = `闪光 ${fmtNum(s.radiantCatches)} · 新品 ${fmtNum(s.newCatches)}`;
-  document.getElementById('kEats').textContent = `${fmtNum(s.eats)} 次`;
-  document.getElementById('kSpeciesCnt').textContent = `收获品种 ${(data.species || []).length} 种`;
-  document.getElementById('kUnknown').textContent = fmtNum(s.unidentifiedCatches);
-  document.getElementById('kSessionsCnt').textContent = `场次 ${(data.sessions || []).length} 场`;
+  document.getElementById('kRadiant').textContent = `焕彩 ${fmtNum(s.radiantCatches)} · 新图鉴 ${fmtNum(s.newCatches)}`;
 
   const bm = data.byMode || {};
   const setMode = (key, numId, metaId) => {
     const m = bm[key] || { catches: 0, sessions: 0, durationSecs: 0 };
     document.getElementById(numId).textContent = fmtNum(m.catches);
     const rate = m.durationSecs >= 60 ? ` · ${(m.catches * 3600 / m.durationSecs).toFixed(1)}/h` : '';
-    document.getElementById(metaId).textContent = `${m.sessions} 场 · ${fmtDur(m.durationSecs)}${rate}`;
+    document.getElementById(metaId).textContent = `${m.sessions} 场 · ${fmtDurCompact(m.durationSecs)}${rate}`;
   };
   setMode('coastal', 'mCoastalNum', 'mCoastalMeta');
   setMode('river', 'mRiverNum', 'mRiverMeta');
   setMode('beach', 'mBeachNum', 'mBeachMeta');
-
-  renderSpecies();
-  renderSessions();
-}
-
-function renderSpecies() {
-  const body = document.getElementById('speciesBody');
-  const rows = [...(latestOverview?.species || [])];
-  const kw = document.getElementById('speciesSearch').value.trim().toLowerCase();
-  const sort = document.getElementById('speciesSort').value;
-  const filtered = kw ? rows.filter(r => r.name.toLowerCase().includes(kw)) : rows;
-  const rarityWeight = r => (r.radiantCount > 0 ? 4 : 0) + (r.rarity === 'gold' ? 2 : r.rarity === 'purple' ? 1 : 0);
-  filtered.sort((a, b) => {
-    if (sort === 'value') return (b.totalPrice - a.totalPrice) || (b.count - a.count);
-    if (sort === 'rarity') return (rarityWeight(b) - rarityWeight(a)) || (b.count - a.count);
-    return (b.count - a.count) || (b.totalPrice - a.totalPrice);
-  });
-  const total = Math.max(1, latestOverview?.summary?.totalCatches || 1);
-  if (!filtered.length) {
-    body.innerHTML = '<tr><td colspan="5" class="empty">当前范围暂无产物记录</td></tr>';
-    return;
-  }
-  body.innerHTML = filtered.map(r => {
-    const pct = Math.min(100, (r.count / total) * 100);
-    let badges = '';
-    if (r.rarity === 'gold') badges += '<span class="tag gold">金</span>';
-    else if (r.rarity === 'purple') badges += '<span class="tag purple">紫</span>';
-    if (r.radiantCount > 0) badges += `<span class="tag radiant">闪光×${r.radiantCount}</span>`;
-    return `<tr>
-      <td>${esc(r.name)}${badges}</td>
-      <td class="num"><strong>${fmtNum(r.count)}</strong></td>
-      <td class="num" style="color:var(--text-muted)">${r.unitPrice > 0 ? fmtNum(r.unitPrice) : '-'}</td>
-      <td class="num" style="color:var(--amber)">${r.totalPrice > 0 ? fmtNum(r.totalPrice) : '-'}</td>
-      <td class="num"><span class="bar-wrap"><span class="bar-fill" style="width:${pct.toFixed(1)}%"></span></span> <span style="font-size:11px;color:var(--text-muted)">${pct.toFixed(1)}%</span></td>
-    </tr>`;
-  }).join('');
-}
-
-function renderSessions() {
-  const list = latestOverview?.sessions || [];
-  document.getElementById('sessionCountBadge').textContent = `共 ${list.length} 场`;
-  const body = document.getElementById('sessionsBody');
-  if (!list.length) {
-    body.innerHTML = '<tr><td colspan="5" class="empty">暂无场次记录</td></tr>';
-    return;
-  }
-  body.innerHTML = list.map(s => {
-    const rate = s.durationSecs >= 60 ? `${(s.catches * 3600 / s.durationSecs).toFixed(1)}/h` : '-';
-    const stCls = s.status === 'running' ? 'status-running' : s.status === 'completed' ? 'status-completed' : 'status-stopped';
-    const stTxt = s.status === 'running' ? '进行中' : s.status === 'completed' ? '已完成' : '已结束';
-    return `<tr>
-      <td style="font-size:12px;color:var(--text-muted)">${esc(s.startedShort)}<div style="font-size:11px;color:var(--text-dim)">${fmtDur(s.durationSecs)}</div></td>
-      <td>${esc(s.modeLabel)}</td>
-      <td class="num"><strong>${fmtNum(s.catches)}</strong></td>
-      <td class="num" style="color:var(--green)">${rate}</td>
-      <td><span class="tag ${stCls}">${stTxt}</span></td>
-    </tr>`;
-  }).join('');
-}
-
-async function loadLogs() {
-  try {
-    const lines = document.getElementById('logLines').value;
-    const data = await api(`/api/logs?source=${encodeURIComponent(logSource)}&lines=${lines}`);
-    latestLogs = data.entries || [];
-    renderLogs();
-  } catch (e) {
-    document.getElementById('logBox').textContent = '日志加载失败: ' + e.message;
-  }
-}
-
-function renderLogs() {
-  const box = document.getElementById('logBox');
-  const kw = document.getElementById('logFilter').value.trim().toLowerCase();
-  const rows = kw ? latestLogs.filter(e => (e.text || '').toLowerCase().includes(kw) || (e.time || '').toLowerCase().includes(kw)) : latestLogs;
-  if (!rows.length) {
-    box.innerHTML = '<div class="empty">暂无匹配日志</div>';
-    return;
-  }
-  box.innerHTML = rows.map(e => {
-    const cls = e.level === 'err' ? 'lvl-err' : e.level === 'warn' ? 'lvl-warn' : e.level === 'ok' ? 'lvl-ok' : e.level === 'env' ? 'lvl-env' : 'lvl-info';
-    const ts = e.time ? `<span class="ts">[${esc(e.time)}]</span>` : '';
-    return `<div class="log-line ${cls}">${ts}${esc(e.text)}</div>`;
-  }).join('');
-  if (document.getElementById('chkScroll').checked) {
-    box.scrollTop = box.scrollHeight;
-  }
 }
 
 async function loadConfig() {
@@ -604,9 +954,9 @@ async function loadConfig() {
     grid.innerHTML = Object.entries(TASK_META).map(([key, meta]) => {
       const t = tasks[key] || {};
       const limitVal = t.custom_stop ? (t.custom_target_catches || 0) : (t.max_catches || 0);
-      return `<div class="card" data-task="${key}">
-        <div class="card-hd"><h2>${meta.title}</h2></div>
-        <div class="card-bd">
+      return `<div class="cfg-card" data-task="${key}">
+        <div class="cfg-card-hd">${meta.title}</div>
+        <div class="cfg-card-bd">
           <div class="field">
             <label>目标数量（0 表示无限）</label>
             <input type="number" min="0" max="99999" data-k="limit" value="${limitVal}">
@@ -637,8 +987,6 @@ async function loadConfig() {
           </div>
           <label class="chk-row"><input type="checkbox" data-k="auto_eat" ${t.auto_eat !== false ? 'checked' : ''}> 自动吃食物（默认开启）</label>
           <label class="chk-row"><input type="checkbox" data-k="record_harvest" ${t.record_harvest !== false ? 'checked' : ''}> 记录产物统计（默认开启）</label>
-          <label class="chk-row"><input type="checkbox" data-k="auto_claim_footprints" ${t.auto_claim_footprints ? 'checked' : ''}> 自动领取足迹奖励</label>
-          <label class="chk-row"><input type="checkbox" data-k="close_game" ${t.close_game ? 'checked' : ''}> 达成目标后关闭游戏</label>
         </div>
       </div>`;
     }).join('');
@@ -650,7 +998,7 @@ async function loadConfig() {
 async function saveConfig() {
   if (!latestConfig) return;
   const cfg = JSON.parse(JSON.stringify(latestConfig));
-  document.querySelectorAll('#cfgGrid .card').forEach(card => {
+  document.querySelectorAll('#cfgGrid .cfg-card').forEach(card => {
     const key = card.dataset.task;
     const t = cfg.tasks[key];
     if (!t) return;
@@ -666,8 +1014,8 @@ async function saveConfig() {
     t.env_mode = card.querySelector('[data-k="env_mode"]').value;
     t.auto_eat = card.querySelector('[data-k="auto_eat"]').checked;
     t.record_harvest = card.querySelector('[data-k="record_harvest"]').checked;
-    t.auto_claim_footprints = card.querySelector('[data-k="auto_claim_footprints"]').checked;
-    t.close_game = card.querySelector('[data-k="close_game"]').checked;
+    delete t.auto_claim_footprints;
+    delete t.close_game;
   });
   try {
     await api('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg) });
@@ -678,6 +1026,412 @@ async function saveConfig() {
   }
 }
 
+/* ================= TAB 2: FISHING DIARY ================= */
+async function loadDiary(showHint = false) {
+  try {
+    const q = diaryMonth ? `?month=${encodeURIComponent(diaryMonth)}` : '';
+    const data = await api('/api/diary' + q);
+    diaryData = data;
+    diaryMonth = data.month;
+
+    // Keep selected date within current month; default to today or latest active day in month
+    if (!diarySelectedDate || !diarySelectedDate.startsWith(diaryMonth + '-')) {
+      if (data.todayKey && data.todayKey.startsWith(diaryMonth + '-')) {
+        diarySelectedDate = data.todayKey;
+      } else {
+        const activeDays = (data.calendarDays || []).filter(d => d.catches > 0);
+        diarySelectedDate = activeDays.length ? activeDays[activeDays.length - 1].date : `${diaryMonth}-01`;
+      }
+      dayModeFilter = 'all';
+      daySpeciesFilter = '';
+    }
+    renderDiaryAll();
+    if (showHint) showToast('渔获日报已刷新');
+  } catch (e) {
+    if (showHint) showToast('加载渔获日报失败: ' + e.message, true);
+  }
+}
+
+function shiftMonth(delta) {
+  if (!diaryMonth) return;
+  const [y, m] = diaryMonth.split('-').map(Number);
+  const dt = new Date(y, m - 1 + delta, 1);
+  diaryMonth = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+  diarySelectedDate = '';
+  diaryHoverDate = '';
+  dayModeFilter = 'all';
+  daySpeciesFilter = '';
+  loadDiary(false);
+}
+
+function jumpToToday() {
+  if (!diaryData?.todayKey) return;
+  diaryMonth = diaryData.todayKey.slice(0, 7);
+  diarySelectedDate = diaryData.todayKey;
+  diaryHoverDate = '';
+  dayModeFilter = 'all';
+  daySpeciesFilter = '';
+  loadDiary(false);
+}
+
+function exportDiaryMonth() {
+  if (!diaryMonth) return;
+  window.location.href = `/api/export/txt?month=${encodeURIComponent(diaryMonth)}&download=1`;
+}
+
+async function clearDiaryStats() {
+  if (!confirm('确认清空全部渔获统计记录吗？\n\n清空前会自动将现有账本备份至 cache/ 目录，防止误删。')) return;
+  try {
+    const r = await api('/api/stats/clear', { method: 'POST' });
+    showToast(r.message || '已清空记录');
+    loadOverview();
+    loadDiary(false);
+  } catch (e) {
+    showToast(e.message, true);
+  }
+}
+
+function selectCalendarDate(dateStr) {
+  diarySelectedDate = dateStr;
+  diaryHoverDate = '';
+  dayModeFilter = 'all';
+  renderCalendar();
+  renderTrend();
+  renderDayDetails();
+}
+
+function setTrendMetric(metric) {
+  trendMetric = metric;
+  document.querySelectorAll('#trendMetricSeg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.metric === metric));
+  renderTrend();
+}
+
+function setDayMode(mode) {
+  dayModeFilter = mode;
+  renderDayDetails();
+}
+
+function setSpeciesFilter(name) {
+  daySpeciesFilter = (daySpeciesFilter === name && name !== '') ? '' : name;
+  renderTrend();
+  renderDayDetails();
+}
+
+function setRankFilter(f) {
+  rankFilter = f;
+  document.querySelectorAll('#rankFilterSeg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.filter === f));
+  renderRanking();
+}
+
+function setRankSort(s) {
+  rankSort = s;
+  document.querySelectorAll('#rankSortSeg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.sort === s));
+  renderRanking();
+}
+
+function renderDiaryAll() {
+  if (!diaryData) return;
+  const { year, monthNum, monthSummary: ms, allTime: at } = diaryData;
+  document.getElementById('dMonthLabel').textContent = `${year} 年 ${monthNum} 月`;
+  document.getElementById('calTitle').textContent = `📆 ${year} 年 ${monthNum} 月 每日渔获`;
+
+  // Fig 1 Monthly KPIs
+  document.getElementById('mCatches').textContent = fmtNum(ms.catches);
+  document.getElementById('mCatchesMeta').innerHTML =
+    `<span class="t-gold">金色 ${fmtNum(ms.goldRarity)}</span><span class="dot-sep">·</span>` +
+    `<span class="t-purple">紫色 ${fmtNum(ms.purple)}</span><span class="dot-sep">·</span>` +
+    `<span class="t-pink">焕彩 ${fmtNum(ms.radiant)}</span><span class="dot-sep">·</span>` +
+    `金边 ${fmtNum(ms.goldEdge)}<span class="dot-sep">·</span>新图鉴 ${fmtNum(ms.newCatches)}`;
+
+  document.getElementById('mCasts').textContent = fmtNum(ms.casts);
+  document.getElementById('mCastsMeta').textContent = `收竿率 ${ms.catchRate}% · 跑鱼 ${fmtNum(ms.escaped)} · 超时 ${fmtNum(ms.timeouts)}`;
+
+  document.getElementById('mDuration').textContent = fmtDurCompact(ms.durationSecs);
+  document.getElementById('mDurationMeta').textContent = `平均 ${Number(ms.catchesPerHour || 0).toFixed(1)} 条/小时 · 活跃 ${ms.activeDays} 天`;
+
+  document.getElementById('mTopSpecies').innerHTML = ms.topSpeciesName
+    ? `${esc(ms.topSpeciesName)} <span class="t-blue" style="font-size:15px;">×${fmtNum(ms.topSpeciesCount)}</span>`
+    : '<span style="color:var(--text-muted)">暂无数据</span>';
+  document.getElementById('mSpeciesMeta').textContent = `已累计识别 ${fmtNum(ms.totalKnownSpecies)} 种鱼类`;
+
+  // Fig 3 All-Time KPIs
+  document.getElementById('aCatches').textContent = fmtNum(at.catches);
+  document.getElementById('aCatchesMeta').innerHTML =
+    `<span class="t-gold">金色 ${fmtNum(at.goldRarity)}</span><span class="dot-sep">·</span>` +
+    `<span class="t-purple">紫色 ${fmtNum(at.purple)}</span><span class="dot-sep">·</span>` +
+    `<span class="t-pink">焕彩 ${fmtNum(at.radiant)}</span><span class="dot-sep">·</span>` +
+    `金边 ${fmtNum(at.goldEdge)} (${at.goldEdgePct}%)<span class="dot-sep">·</span>新图鉴 ${fmtNum(at.newCatches)}`;
+
+  document.getElementById('aDuration').textContent = fmtDurCompact(at.durationSecs);
+  document.getElementById('aDurationMeta').textContent = `平均 ${Number(at.catchesPerHour || 0).toFixed(1)} 条/时 · 单轮最佳 ${Number(at.bestCatchesPerHour || 0).toFixed(1)} 条/时`;
+
+  document.getElementById('aSessions').textContent = fmtNum(at.totalSessions);
+  document.getElementById('aSessionsMeta').textContent = `已记录 ${at.recordedDays} 天（活跃 ${at.activeDays} 天） · 综合收竿率 ${at.catchRate}%`;
+
+  document.getElementById('aSpecies').textContent = fmtNum(at.speciesTotal);
+  document.getElementById('aSpeciesMeta').innerHTML =
+    `<span class="t-gold">金色 ${fmtNum(at.goldSpeciesCount)} 种</span><span class="dot-sep">·</span>` +
+    `<span class="t-purple">紫色 ${fmtNum(at.purpleSpeciesCount)} 种</span><span class="dot-sep">·</span>` +
+    `已识 ${fmtNum(at.identifiedCatches)} 条`;
+
+  renderCalendar();
+  renderTrend();
+  renderDayDetails();
+  renderRanking();
+}
+
+function renderCalendar() {
+  const grid = document.getElementById('calGrid');
+  const days = diaryData?.calendarDays || [];
+  const pad = diaryData?.firstWeekdayMon0 || 0;
+  const maxC = Math.max(1, ...days.map(d => d.catches));
+  const cells = [];
+  for (let i = 0; i < pad; i++) cells.push('<div class="cal-cell blank"></div>');
+  for (const d of days) {
+    const has = d.catches > 0;
+    const lvl = !has ? '' : d.catches >= maxC * 0.7 ? 'lvl-3' : d.catches >= maxC * 0.35 ? 'lvl-2' : 'lvl-1';
+    const sel = d.date === diarySelectedDate ? 'selected' : '';
+    let dots = '';
+    if (d.radiant > 0) dots += '<span class="cal-dot radiant" title="有焕彩"></span>';
+    if (d.purple > 0) dots += '<span class="cal-dot purple" title="有紫色"></span>';
+    if (d.goldRarity > 0) dots += '<span class="cal-dot gold" title="有金色"></span>';
+    cells.push(`<div class="cal-cell ${has ? 'has-data ' + lvl : ''} ${sel}" onclick="selectCalendarDate('${d.date}')">
+      <div class="cal-top">
+        <span class="cal-day">${d.day}</span>
+        <span class="cal-dots">${dots}</span>
+      </div>
+      <div class="cal-cnt">${has ? fmtNum(d.catches) + '条' : ''}</div>
+    </div>`);
+  }
+  grid.innerHTML = cells.join('');
+}
+
+function metricValueForDay(d) {
+  if (daySpeciesFilter) return Number((d.species && d.species[daySpeciesFilter]) || 0);
+  if (trendMetric === 'purpleGold') return d.purpleGold || 0;
+  if (trendMetric === 'duration') return d.durationSecs || 0;
+  if (trendMetric === 'rate') return d.rate || 0;
+  return d.catches || 0;
+}
+
+function formatMetricLabel(val) {
+  if (daySpeciesFilter) return `${fmtNum(val)} 条`;
+  if (trendMetric === 'purpleGold') return `${fmtNum(val)} 条`;
+  if (trendMetric === 'duration') return fmtDurCompact(val);
+  if (trendMetric === 'rate') return `${Number(val || 0).toFixed(1)} 条/小时`;
+  return `${fmtNum(val)} 条`;
+}
+
+function renderTrend() {
+  const days = diaryData?.calendarDays || [];
+  const chip = document.getElementById('trendFilterChip');
+  if (daySpeciesFilter) {
+    chip.style.display = 'inline-flex';
+    chip.textContent = `🐟 ${daySpeciesFilter} ✕`;
+  } else {
+    chip.style.display = 'none';
+  }
+
+  const values = days.map(metricValueForDay);
+  const maxVal = Math.max(0, ...values);
+  const focusDate = diaryHoverDate || diarySelectedDate || (days[0]?.date ?? '');
+  const focusDay = days.find(d => d.date === focusDate);
+  document.getElementById('trendDateLabel').textContent = focusDate || '-';
+  document.getElementById('trendValLabel').textContent = focusDay ? formatMetricLabel(metricValueForDay(focusDay)) : '0 条';
+
+  const chart = document.getElementById('trendChart');
+  if (maxVal <= 0) {
+    chart.innerHTML = `<div class="trend-empty">${daySpeciesFilter ? `本月暂无「${esc(daySpeciesFilter)}」记录` : '本月暂无趋势数据'}</div>`;
+    return;
+  }
+
+  chart.innerHTML = days.map((d, idx) => {
+    const v = values[idx];
+    const pct = v > 0 ? Math.max(6, Math.round((v / maxVal) * 100)) : 0;
+    const sel = d.date === diarySelectedDate ? 'selected' : '';
+    const emp = v <= 0 ? 'empty' : '';
+    return `<div class="trend-col ${sel} ${emp}" title="${d.date} · ${formatMetricLabel(v)}"
+      onmouseenter="onTrendHover('${d.date}')" onmouseleave="onTrendHover('')"
+      onclick="selectCalendarDate('${d.date}')">
+      <div class="trend-bar" style="height:${pct}%"></div>
+    </div>`;
+  }).join('');
+}
+
+function onTrendHover(dateStr) {
+  diaryHoverDate = dateStr;
+  const days = diaryData?.calendarDays || [];
+  const focusDate = diaryHoverDate || diarySelectedDate;
+  const focusDay = days.find(d => d.date === focusDate);
+  document.getElementById('trendDateLabel').textContent = focusDate || '-';
+  document.getElementById('trendValLabel').textContent = focusDay ? formatMetricLabel(metricValueForDay(focusDay)) : '0 条';
+}
+
+function renderSpeciesPillHtml(sp, activeName) {
+  const cls = sp.rarity === 'gold' ? 'gold' : sp.rarity === 'purple' ? 'purple' : '';
+  const act = activeName === sp.name ? 'active' : '';
+  const mark = sp.rarity === 'gold' ? '<span class="sp-mark gold">金</span>'
+             : sp.rarity === 'purple' ? '<span class="sp-mark purple">紫</span>' : '';
+  const rad = sp.radiantCount > 0 ? '<span class="sp-rad" title="含焕彩">✦</span>' : '';
+  return `<span class="sp-pill ${cls} ${act}" onclick="setSpeciesFilter('${esc(sp.name).replace(/'/g, "\\'")}')">${mark}<span>${esc(sp.name)}</span>${rad}<span class="cnt">×${fmtNum(sp.count)}</span></span>`;
+}
+
+function renderDayDetails() {
+  const dateStr = diarySelectedDate || diaryData?.todayKey || '-';
+  document.getElementById('dayDetailTitle').textContent = `🐟 ${dateStr} 渔获明细`;
+
+  const daySessionsAll = (diaryData?.monthSessions || []).filter(s => s.dayKey === dateStr);
+
+  // Build mode pills: fixed core modes + any additional legacy mode found on that day
+  const coreModes = [
+    { key: 'all', label: '全部模式' },
+    { key: 'coastal', label: '海岸巡逻' },
+    { key: 'river', label: '河鱼渔场' },
+    { key: 'beach', label: '海岸赶海' },
+  ];
+  document.getElementById('dayModePills').innerHTML = coreModes.map(m =>
+    `<button class="mode-pill ${dayModeFilter === m.key ? 'active' : ''}" onclick="setDayMode('${m.key}')">${m.label}</button>`
+  ).join('');
+
+  const modeFiltered = dayModeFilter === 'all'
+    ? daySessionsAll
+    : daySessionsAll.filter(s => s.modeBucket === dayModeFilter);
+
+  // Aggregate species for summary box
+  const spMap = new Map();
+  let dayGoldTotal = 0, dayPurpleTotal = 0;
+  for (const s of modeFiltered) {
+    dayGoldTotal += s.goldRarity || 0;
+    dayPurpleTotal += s.purple || 0;
+    for (const sp of (s.species || [])) {
+      const prev = spMap.get(sp.name);
+      if (!prev) {
+        spMap.set(sp.name, { name: sp.name, count: sp.count, rarity: sp.rarity || '', radiantCount: sp.radiantCount || 0 });
+      } else {
+        prev.count += sp.count;
+        if (sp.rarity === 'gold' || (!prev.rarity && sp.rarity)) prev.rarity = sp.rarity;
+        prev.radiantCount += sp.radiantCount || 0;
+      }
+    }
+  }
+  const spList = [...spMap.values()].sort((a, b) => {
+    const rw = x => x.rarity === 'gold' ? 2 : x.rarity === 'purple' ? 1 : 0;
+    return (rw(b) - rw(a)) || (b.count - a.count) || a.name.localeCompare(b.name, 'zh-CN');
+  });
+
+  // Update species dropdown
+  const spSel = document.getElementById('daySpeciesSelect');
+  const selOpts = ['<option value="">全部鱼种</option>'];
+  for (const sp of spList) {
+    selOpts.push(`<option value="${esc(sp.name)}" ${daySpeciesFilter === sp.name ? 'selected' : ''}>${esc(sp.name)} (×${sp.count})</option>`);
+  }
+  if (daySpeciesFilter && !spMap.has(daySpeciesFilter)) {
+    selOpts.push(`<option value="${esc(daySpeciesFilter)}" selected>${esc(daySpeciesFilter)} (0)</option>`);
+  }
+  spSel.innerHTML = selOpts.join('');
+
+  // Rarity summary pills
+  document.getElementById('dayRarityTotals').innerHTML =
+    `<span class="rarity-badge gold">金色 ${fmtNum(dayGoldTotal)} 条</span>` +
+    `<span class="rarity-badge purple">紫色 ${fmtNum(dayPurpleTotal)} 条</span>`;
+
+  const pillsBox = document.getElementById('daySpeciesPills');
+  if (!spList.length) {
+    pillsBox.innerHTML = '<div style="color:var(--text-muted);font-size:13px;padding:6px 0;">当日暂无识别鱼种记录</div>';
+  } else {
+    pillsBox.innerHTML = spList.map(sp => renderSpeciesPillHtml(sp, daySpeciesFilter)).join('');
+  }
+
+  // Session cards
+  const shownSessions = daySpeciesFilter
+    ? modeFiltered.filter(s => (s.species || []).some(sp => sp.name === daySpeciesFilter))
+    : modeFiltered;
+
+  const listEl = document.getElementById('daySessionList');
+  if (!shownSessions.length) {
+    listEl.innerHTML = `<div class="empty">${daySpeciesFilter ? `当日暂无包含「${esc(daySpeciesFilter)}」的场次` : '当日暂无作业场次记录'}</div>`;
+    return;
+  }
+
+  listEl.innerHTML = shownSessions.map(s => {
+    const stCls = s.status === 'running' ? 'running' : s.status === 'completed' ? 'completed' : 'stopped';
+    const stTxt = s.status === 'running' ? '● 进行中' : s.status === 'completed' ? '已完成' : '已停止';
+    const metaParts = [`耗时 ${fmtDurLong(s.durationSecs)}`];
+    if (s.rate > 0) metaParts.push(`效率 ${Number(s.rate).toFixed(1)} 条/小时`);
+    if (s.goldRarity > 0) metaParts.push(`<span class="t-gold">金色 ${fmtNum(s.goldRarity)} 条</span>`);
+    if (s.purple > 0) metaParts.push(`<span class="t-purple">紫色 ${fmtNum(s.purple)} 条</span>`);
+    if (s.radiant > 0) metaParts.push(`<span class="t-pink">焕彩 ${fmtNum(s.radiant)} 条</span>`);
+    if (s.eats > 0) metaParts.push(`进食 ${fmtNum(s.eats)} 次`);
+    if (s.escaped > 0) metaParts.push(`跑鱼 ${fmtNum(s.escaped)} 次`);
+    if (s.timeouts > 0) metaParts.push(`超时 ${fmtNum(s.timeouts)} 次`);
+
+    const spPills = (s.species || []).map(sp => renderSpeciesPillHtml(sp, daySpeciesFilter)).join('');
+    return `<div class="sess-card">
+      <div class="sess-row1">
+        <span class="sess-time">${esc(s.startedTime)}</span>
+        <span class="sess-mode">${esc(s.modeLabel)}</span>
+        <span class="sess-main">钓获 ${fmtNum(s.catches)} 条 / 抛竿 ${fmtNum(s.casts)} 次</span>
+        <span class="sess-status ${stCls}">${stTxt}</span>
+      </div>
+      <div class="sess-row2">${metaParts.map(p => `<span>${p}</span>`).join('')}</div>
+      ${spPills ? `<div class="species-pills">${spPills}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function renderRanking() {
+  const listEl = document.getElementById('rankList');
+  const raw = [...(diaryData?.allTimeRanking || [])];
+  const kw = (document.getElementById('rankSearch')?.value || '').trim().toLowerCase();
+
+  let rows = raw.filter(r => {
+    if (kw && !r.name.toLowerCase().includes(kw)) return false;
+    if (rankFilter === 'pg') return r.rarity === 'gold' || r.rarity === 'purple';
+    if (rankFilter === 'gold') return r.rarity === 'gold';
+    if (rankFilter === 'purple') return r.rarity === 'purple';
+    if (rankFilter === 'radiant') return r.radiantCount > 0;
+    return true;
+  });
+
+  const rw = r => (r.rarity === 'gold' ? 3 : r.rarity === 'purple' ? 2 : 1) + (r.radiantCount > 0 ? 0.5 : 0);
+  rows.sort((a, b) => {
+    if (rankSort === 'rarity') return (rw(b) - rw(a)) || (b.count - a.count);
+    if (rankSort === 'recent') return (b.lastCaughtAt || '').localeCompare(a.lastCaughtAt || '') || (b.count - a.count);
+    return (b.count - a.count) || a.name.localeCompare(b.name, 'zh-CN');
+  });
+
+  if (!rows.length) {
+    listEl.innerHTML = '<div class="empty">暂无匹配的鱼种记录</div>';
+    return;
+  }
+
+  const maxCount = Math.max(1, ...rows.map(r => r.count));
+  listEl.innerHTML = rows.map((r, i) => {
+    const barW = Math.max(2, (r.count / maxCount) * 100);
+    const nameCls = r.rarity === 'gold' ? 'gold' : r.rarity === 'purple' ? 'purple' : '';
+    const rarityBadge = r.rarity === 'gold' ? '<span class="sp-mark gold">金</span>'
+                      : r.rarity === 'purple' ? '<span class="sp-mark purple">紫</span>' : '';
+    const radTag = r.radiantCount > 0 ? '<span class="radiant-tag">焕彩</span>' : '';
+    const lastTxt = r.lastCaughtDisplay ? `最近: ${esc(r.lastCaughtDisplay)}` : '';
+    return `<div class="rank-item">
+      <div class="rank-item-top">
+        <div class="rank-left">
+          <span class="rank-no">#${i + 1}</span>
+          ${rarityBadge}
+          <span class="rank-name ${nameCls}">${esc(r.name)}</span>
+          ${radTag}
+        </div>
+        <div class="rank-right">
+          <span><span class="num">${fmtNum(r.count)} 条</span> (${Number(r.pct || 0).toFixed(1)}%)</span>
+          ${lastTxt ? `<span>${lastTxt}</span>` : ''}
+        </div>
+      </div>
+      <div class="rank-bar-track"><div class="rank-bar-fill" style="width:${barW.toFixed(1)}%"></div></div>
+    </div>`;
+  }).join('');
+}
+
+/* ================= TASK CONTROLS & EXPORT ================= */
 async function startTask() {
   const task = document.getElementById('quickTask').value;
   try {
@@ -709,14 +1463,83 @@ function downloadReportText() {
   window.location.href = `/api/export/txt?day=${encodeURIComponent(selectedDay)}&download=1`;
 }
 
+/* ================= REALTIME LOG MODAL ================= */
+function openLogModal() {
+  logModalOpen = true;
+  document.getElementById('logModal').classList.add('open');
+  loadLogs();
+}
+function closeLogModal() {
+  logModalOpen = false;
+  document.getElementById('logModal').classList.remove('open');
+}
+function setLogSource(src) {
+  logSource = src;
+  document.querySelectorAll('#logModal [data-src]').forEach(b => b.classList.toggle('active', b.dataset.src === src));
+  loadLogs();
+}
+async function loadLogs() {
+  try {
+    const lines = document.getElementById('logLines').value;
+    const data = await api(`/api/logs?source=${encodeURIComponent(logSource)}&lines=${lines}`);
+    latestLogs = data.entries || [];
+    renderLogs();
+  } catch (e) {
+    document.getElementById('logBox').textContent = '日志加载失败: ' + e.message;
+  }
+}
+function renderLogs() {
+  const box = document.getElementById('logBox');
+  const kw = document.getElementById('logFilter').value.trim().toLowerCase();
+  const rows = kw ? latestLogs.filter(e => (e.text || '').toLowerCase().includes(kw) || (e.time || '').toLowerCase().includes(kw)) : latestLogs;
+  if (!rows.length) {
+    box.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:30px;">暂无匹配日志</div>';
+    return;
+  }
+  box.innerHTML = rows.map(e => {
+    const cls = e.level === 'err' ? 'lvl-err' : e.level === 'warn' ? 'lvl-warn' : e.level === 'ok' ? 'lvl-ok' : e.level === 'env' ? 'lvl-env' : '';
+    const ts = e.time ? `<span class="ts">[${esc(e.time)}]</span>` : '';
+    return `<div class="log-line ${cls}">${ts}${esc(e.text)}</div>`;
+  }).join('');
+  if (document.getElementById('chkScroll').checked) {
+    box.scrollTop = box.scrollHeight;
+  }
+}
+
 document.getElementById('quickTask').addEventListener('change', e => e.target._userTouched = true);
 
+async function loadMorningConfig() {
+  try {
+    const m = await api('/api/morning');
+    document.getElementById('morningTaskSel').value = m.task || 'fishing_coastal';
+    document.getElementById('morningPausedChk').checked = !!m.paused;
+  } catch {}
+}
+
+async function saveMorningConfig() {
+  const task = document.getElementById('morningTaskSel').value;
+  const paused = document.getElementById('morningPausedChk').checked;
+  try {
+    const r = await api('/api/morning', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ task, paused })
+    });
+    showToast(`已记住 06:30 晨间任务：${r.taskLabel}${r.paused ? '（已暂停）' : ''}`);
+  } catch (e) {
+    showToast('保存晨间配置失败: ' + e.message, true);
+  }
+}
+
 loadOverview();
+loadConfig();
+loadMorningConfig();
 setInterval(() => {
   if (!autoRefresh) return;
   loadOverview();
-  if (currentTab === 'logs') loadLogs();
-}, 2500);
+  if (currentTab === 'diary') loadDiary(false);
+  if (logModalOpen) loadLogs();
+}, 3000);
 </script>
 </body>
 </html>

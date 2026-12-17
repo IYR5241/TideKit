@@ -31,15 +31,6 @@
     },
     "action": "DoNothing"
   },
-  "MaaPetit_CloseGame": {
-    "recognition": "DirectHit",
-    "action": "Custom",
-    "custom_action": "maapetit.close_game",
-    "custom_action_param": {
-      "graceful_wait": 6.0
-    },
-    "timeout": 30000
-  },
   "MaaPetit_MainDetected": {
     "recognition": "OCR",
     "expected": [

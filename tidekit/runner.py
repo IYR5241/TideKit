@@ -70,7 +70,7 @@ def load_engine():
         from tidekit.beach import action as beach_action
         from tidekit.coastal import action as coastal_action
         from tidekit.river import action as river_action
-        from tidekit.tasks import close_game, game_key, start_game
+        from tidekit.tasks import game_key, start_game
         from tidekit.vision import ui_template
 
     class Settings(CustomAction):
@@ -93,7 +93,6 @@ def self_check(resource, cfg):
     from tidekit.coastal.env_profiles import load_coastal_settings
     from tidekit.beach.vision import BeachVision
     from tidekit.beach.coast_map import IslandCoastMap
-    from tidekit.vision.claim_assist import CollectionAssistVision
     from tidekit.vision.dialogue import DialogueDetector
     from tidekit.vision.entry_overlay import EntryOverlay
     from tidekit.vision.fishing_vision import FishingVision
@@ -104,7 +103,7 @@ def self_check(resource, cfg):
     actions = set(resource.custom_action_list)
     recognitions = set(resource.custom_recognition_list)
     nodes = set(resource.node_list)
-    required = {"MaaPetit_StartGame", "MaaPetit_CloseGame", "MaaPetit_Daily_OCR",
+    required = {"MaaPetit_StartGame", "MaaPetit_Daily_OCR",
                 "MaaPetit_Daily_Action", "MaaPetit_UITemplate", *ENTRIES.values()}
     if not nodes.issuperset(required):
         raise RuntimeError(f"缺少必需节点 {sorted(required - nodes)}")
@@ -157,7 +156,7 @@ def self_check(resource, cfg):
     dialog, overlay, fish = DialogueDetector(), EntryOverlay(), FishingVision()
     if not all((dialog.ready, overlay.skip_ready, overlay.reward_ready, fish.bite_ready,
                 fish.tool_tab_ready, fish.rod_action_ready, FoodVision().ready,
-                CollectionAssistVision().ready, BeachVision(top_down=True).prompt.ready)):
+                BeachVision(top_down=True).prompt.ready)):
         raise RuntimeError("缺少识别模板")
     sys.path.insert(1, str(ROOT / "desktop_clone"))
     from auto_enter_game import EntryVisionContext
@@ -229,8 +228,6 @@ def execute(cfg, task, status, stopped):
     entries = [ENTRIES[task]]
     if cfg["start_game"]:
         entries.insert(0, "MaaPetit_StartGame")
-    if cfg["tasks"][task]["close_game"]:
-        entries.append("MaaPetit_CloseGame")
     message_log.subscribe(lambda text: status.emit(message=text))
     try:
         for node in entries:

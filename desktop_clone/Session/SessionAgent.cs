@@ -251,7 +251,7 @@ internal static class SessionAgent
                 var game = string.Equals(req.ExePath, paths.PetitPlanetExe, StringComparison.OrdinalIgnoreCase);
                 var launcher = string.Equals(req.ExePath, paths.LauncherExe, StringComparison.OrdinalIgnoreCase);
                 if (!(game && System.Text.RegularExpressions.Regex.IsMatch(req.Arguments,
-                        @"\A-screen-width [0-9]{3,5} -screen-height [0-9]{3,5} -screen-fullscreen 0\z"))
+                        @"\A(?:-popupwindow )?-screen-width [0-9]{3,5} -screen-height [0-9]{3,5} -screen-fullscreen 0\z"))
                     && !(launcher && req.Arguments == "--game=hyg_cn"))
                     return "ERR|启动目标或参数无效";
                 var psi = new ProcessStartInfo

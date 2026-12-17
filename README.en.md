@@ -61,17 +61,18 @@ The simulator renders 84 frames in memory, 28 per module. Add `--details` to ins
 .\TideKit.exe
 ```
 
-3. The host requires administrator privileges, Remote Desktop Services and Windows support for Child Sessions. Startup enables child sessions, sets rendering and GPU policies, and may create a temporary scheduled task. Graphics backups remain local. Automatic Restart Sign-On settings are preserved by default. The optional `--disable-arso` flag changes machine and user policy persistently.
-4. Run the game in only one session. Complete sign-in and updates inside the child session. Start with a 1280×720, 16∶9 window. Position the character at the coast, ring farm or tidal flats. Choose a task and count, then select **启动任务** (Start task). A target of one makes it easy to check the first cycle and report.
+3. The host requires administrator privileges, Remote Desktop Services and Windows support for Child Sessions. Startup enables child sessions, sets rendering and GPU policies, and strictly isolates the child-session game to **1280×720 lowest graphics + integrated GPU (power-saving)** while backing up and automatically restoring the main desktop's original high graphics, native resolution and discrete GPU preference (`config/main_desktop_graphics_backup.json`). Automatic Restart Sign-On settings are preserved by default.
+4. Run the game in only one session. Complete sign-in and updates inside the child session. Position the character at the coast, ring farm or tidal flats and launch via any launcher, tray menu or the Web dashboard. To enable daily 06:30 auto-wake and auto-launch with persistent task memory (coastal / river / beachcombing), run `.\TideKit.exe --morning-guardian --install-tasks`.
 
 | Launcher | Host flag | Runner task |
 | --- | --- | --- |
 | 一键后台钓海鱼.bat | `--auto-coastal-fish` or `--auto-fish` | `fishing_coastal` |
 | 一键后台钓河鱼.bat | `--auto-river-fish` | `fishing_river` |
 | 一键后台赶海.bat | `--auto-beachcombing` | `beachcombing` |
-| 查看今日产物日报.bat | `--show-report` | Read the local ledger |
+| 查看今日产物日报.bat | `--show-report` / `--open-web` | Open the local Web dashboard (overview, config & fishing diary) |
+| Morning 06:30 Guardian | `--morning-guardian --install-tasks` / `--daemon` | Wake PC at 06:30 and launch remembered task |
 
-Alt or right Ctrl releases the pointer. Ctrl+Alt+S switches between the child desktop and game, Ctrl+Alt+L toggles the input lock, and Ctrl+Alt+M hides or restores the window. **Ctrl+Alt+K requests a graceful stop.** Check the child session for confirmation dialogs if the game stays open during shutdown.
+Alt or right Ctrl releases the pointer. Ctrl+Alt+S switches between the child desktop and game, Ctrl+Alt+L toggles the input lock, and Ctrl+Alt+M hides or restores the window. **Ctrl+Alt+K requests a graceful stop.** Tray shutdown actions execute immediately without extra confirmation prompts.
 
 ## Architecture
 
@@ -111,7 +112,7 @@ The [template](config/suite_config.example.json) defines the complete schema. Th
 | General | `selected_task` sets the panel selection. `start_game` runs the entry action on an attached window. `start_timeout` accepts 30–900 seconds. `game_keys` maps actions to keys. |
 | `runtime` | `focus_lost` accepts `pause / return / background`. Inside a child session the default pause policy attempts to refocus the game. `display_profile` accepts `Windowed16x9 / Fullscreen16x10`. `network_reconnect` controls retries and wait time in seconds. |
 | `tasks.<name>` | `max_catches` accepts 0–500, with 0 for unlimited. When `custom_stop` is on, at least one of `custom_target_catches` and `custom_max_duration_minutes` must be positive. The first limit reached ends the task. Focus pauses are excluded. |
-| Task switches | `auto_eat`, `auto_claim_footprints`, `record_harvest` and `close_game` control food, footprint rewards, persistence and closing the game on completion. Counts remain in memory if recording is off. |
+| Task switches | `auto_eat` and `record_harvest` control auto-eating and harvest persistence (both enabled by default). Counts remain in memory if recording is off. |
 | Fishing | `target_quality` accepts `all / gold_priority / gold_only`. `bite_timeout` is 8–40 seconds. `reel_timeout` is 15–60 seconds for coastal fishing and 6–30 for river fishing. |
 | Patrol | Coastal `coast_offset_px` ranges from −40 to 260. `allow_start_map_return` enables initial coast recovery. River `bank_offset_px` ranges from 32 to 85, with `max_spot_casts` from 1 to 16. |
 | Beachcombing | `strategy` accepts `efficiency / balanced / thorough` and `view` accepts `top_down / angled`. |

@@ -12,7 +12,6 @@
       "record_harvest": true,
       "bank_offset_px": 46,
       "custom_stop": false,
-      "auto_claim_footprints": false,
       "custom_target_catches": 0,
       "custom_max_duration_minutes": 0,
       "env_mode": "profile",

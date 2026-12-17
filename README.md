@@ -61,17 +61,18 @@ python -m venv .venv
 .\TideKit.exe
 ```
 
-3. 桌面分身需要管理员权限、远程桌面服务及支持 Child Session 的系统。启动会启用子会话、配置最小化持续渲染和 GPU 策略，必要时创建临时计划任务。图形设置备份留在本地。默认保留重启自动预登录策略，显式指定 `--disable-arso` 会持久更改本机和用户策略。
-4. 避免两桌面同时打开游戏。在分身内完成登录和更新，推荐 1280×720 的 16∶9 窗口。将角色移至海岸、环形淡水渔场或潮滩，选择任务和数量，点击「启动任务」。首次运行建议将目标设为 1，观察完整循环和日报。
+3. 桌面分身需要管理员权限、远程桌面服务及支持 Child Session 的系统。启动会启用子会话、配置最小化持续渲染和 GPU 策略；分身内游戏强制以 **1280×720 最低画质 + 核显（节能 GPU）** 启动，退出后自动还原主桌面原高画质、原分辨率与独显偏好（备份保存在本地 `config/main_desktop_graphics_backup.json`）。默认保留重启自动预登录策略，显式指定 `--disable-arso` 会持久更改本机和用户策略。
+4. 避免两桌面同时打开游戏。在分身内完成登录和更新。将角色移至海岸、环形淡水渔场或潮滩，通过一键脚本、桌面分身托盘或 Web 控制台启动任务；如需每日 06:30 自动唤醒并运行选定任务，执行 `.\TideKit.exe --morning-guardian --install-tasks` 注册开机守护与定时任务（支持在托盘或 Web 控制台自由切换并记住海钓 / 河鱼 / 赶海）。
 
 | 一键入口 | 主程序参数 | Runner 任务 |
 | --- | --- | --- |
 | 一键后台钓海鱼.bat | `--auto-coastal-fish`，兼容 `--auto-fish` | `fishing_coastal` |
 | 一键后台钓河鱼.bat | `--auto-river-fish` | `fishing_river` |
 | 一键后台赶海.bat | `--auto-beachcombing` | `beachcombing` |
-| 查看今日产物日报.bat | `--show-report` / `--open-web` | 打开本地 Web 控制台（渔获统计与日志） |
+| 查看今日产物日报.bat | `--show-report` / `--open-web` | 打开本地 Web 控制台（概览配置与渔获日报） |
+| 晨间 06:30 守护 | `--morning-guardian --install-tasks` / `--daemon` | 按持久化记忆自动唤醒并启动海钓 / 河鱼 / 赶海 |
 
-按 Alt 或右 Ctrl 释放鼠标。Ctrl+Alt+S 切换分身桌面与游戏，Ctrl+Alt+L 锁定输入，Ctrl+Alt+M 隐藏或恢复窗口，**Ctrl+Alt+K 安全停止**。若关闭游戏时出现确认框，回到分身处理。
+按 Alt 或右 Ctrl 释放鼠标。Ctrl+Alt+S 切换分身桌面与游戏，Ctrl+Alt+L 锁定输入，Ctrl+Alt+M 隐藏或恢复窗口，**Ctrl+Alt+K 安全停止**。右键托盘可直接一键执行「停止任务并待机（保留虚拟屏）」或「彻底注销桌面分身并退出」。
 
 ## 系统架构
 
@@ -111,7 +112,7 @@ flowchart TB
 | 公共 | `selected_task` 选择面板任务。`start_game` 在已连接的窗口执行进游动作，`start_timeout` 为 30–900 秒。`game_keys` 按语义映射按键。 |
 | `runtime` | `focus_lost` 支持 `pause / return / background`。分身内默认暂停策略会尝试切回游戏。`display_profile` 支持 `Windowed16x9 / Fullscreen16x10`。`network_reconnect` 设置重试和等待秒数。 |
 | `tasks.<任务名>` | `max_catches` 为 0–500，0 表示无限。`custom_stop` 启用后，`custom_target_catches` 和 `custom_max_duration_minutes` 至少一项为正，先达到的条件生效。计时扣除失焦暂停。 |
-| 任务开关 | `auto_eat`、`auto_claim_footprints`、`record_harvest`、`close_game` 控制食物、足迹、持久记账及完成后关游戏。关闭记录仍在内存计数。 |
+| 任务开关 | `auto_eat`、`record_harvest` 控制自动吃食物与持久记账（均默认开启）。关闭记录仍在内存计数。 |
 | 海钓与河钓 | `target_quality` 支持 `all / gold_priority / gold_only`。`bite_timeout` 为 8–40 秒，`reel_timeout` 海钓 15–60 秒、河钓 6–30 秒。 |
 | 巡逻 | 海钓 `coast_offset_px` 为 −40–260，可用 `allow_start_map_return` 开局返海。河钓 `bank_offset_px` 为 32–85，`max_spot_casts` 为 1–16。 |
 | 赶海 | `strategy` 支持 `efficiency / balanced / thorough`，`view` 支持 `top_down / angled`。 |
