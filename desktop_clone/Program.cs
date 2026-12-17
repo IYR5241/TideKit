@@ -21,21 +21,61 @@ internal static class Program
             return SessionAgent.Run(args);
         }
 
-        // On-demand today's fishing harvest popup (safe even while a clone session is running!)
-        if (args.Length > 0 && args[0].ToLowerInvariant() is "--show-report" or "--show-today-report")
+        // On-demand Web Dashboard launcher (opens existing host Web UI if running, else starts lightweight standalone server)
+        if (args.Length > 0 && args[0].ToLowerInvariant() is "--show-report" or "--show-today-report" or "--open-web")
         {
+            if (TrySignalExistingHost("OPEN_WEB"))
+                return 0;
+
             ApplicationConfiguration.Initialize();
             Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
             var paths = SystemEnvironment.DetectPaths();
-            var svc = new FishingReportService(paths.RootDir);
-            var report = svc.BuildTodayReport(saveToFile: true);
-            if (report is not null && report.TotalCatches > 0)
+            using var srv = new WebDashboardServer(
+                paths.RootDir,
+                () => new WebRuntimeSnapshot(false, null, false, null, "", "", "idle", "", "", ""));
+            if (!srv.Start())
             {
-                using var dlg = new FishingReportForm(report, svc.ReportsDir);
-                dlg.ShowDialog();
+                MessageBox.Show("无法启动本地 Web 控制台（127.0.0.1 端口占用）。", "TideKit Web 控制台", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return 1;
             }
-            else MessageBox.Show("今日暂无钓鱼或赶海产物。", "今日产物日报");
+            srv.OpenInBrowser();
+            using var menu = new ContextMenuStrip();
+            menu.Items.Add($"打开控制台 ({srv.BaseUrl})", null, (_, _) => srv.OpenInBrowser());
+            menu.Items.Add("退出 Web 控制台", null, (_, _) => Application.Exit());
+            Icon? icon = null;
+            try
+            {
+                string iconPath = Path.Combine(paths.RootDir, "resource", "icon.png");
+                if (File.Exists(iconPath))
+                {
+                    using var bmp = new Bitmap(iconPath);
+                    using var resized = new Bitmap(bmp, new Size(64, 64));
+                    var hIcon = resized.GetHicon();
+                    icon = (Icon)Icon.FromHandle(hIcon).Clone();
+                    NativeMethods.DestroyIcon(hIcon);
+                }
+            }
+            catch { }
+            using var tray = new NotifyIcon
+            {
+                Icon = icon ?? SystemIcons.Application,
+                Text = $"TideKit Web 控制台 ({srv.BaseUrl})",
+                Visible = true,
+                ContextMenuStrip = menu
+            };
+            tray.DoubleClick += (_, _) => srv.OpenInBrowser();
+            Application.Run();
+            tray.Visible = false;
+            icon?.Dispose();
             return 0;
+        }
+
+        if (args.FirstOrDefault() == "--test-web")
+        {
+            var root = SystemEnvironment.DetectPaths().RootDir;
+            bool ok = WebDashboardServer.RunSelfTest(root, out var summary);
+            WriteTestLog("web_test.log", $"ALL_OK={ok}\nSUMMARY={summary}\n");
+            return ok ? 0 : 1;
         }
 
         if (args.FirstOrDefault() == "--test-config")

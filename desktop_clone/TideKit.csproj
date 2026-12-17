@@ -20,5 +20,9 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <DebugType>none</DebugType>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Web\dashboard.html" LogicalName="TideKit.Web.dashboard.html" />
+  </ItemGroup>
 </Project>
 

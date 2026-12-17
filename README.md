@@ -69,7 +69,7 @@ python -m venv .venv
 | 一键后台钓海鱼.bat | `--auto-coastal-fish`，兼容 `--auto-fish` | `fishing_coastal` |
 | 一键后台钓河鱼.bat | `--auto-river-fish` | `fishing_river` |
 | 一键后台赶海.bat | `--auto-beachcombing` | `beachcombing` |
-| 查看今日产物日报.bat | `--show-report` | 直接读取账本 |
+| 查看今日产物日报.bat | `--show-report` / `--open-web` | 打开本地 Web 控制台（渔获统计与日志） |
 
 按 Alt 或右 Ctrl 释放鼠标。Ctrl+Alt+S 切换分身桌面与游戏，Ctrl+Alt+L 锁定输入，Ctrl+Alt+M 隐藏或恢复窗口，**Ctrl+Alt+K 安全停止**。若关闭游戏时出现确认框，回到分身处理。
 

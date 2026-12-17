@@ -6,20 +6,36 @@ namespace TideKit;
 
 internal sealed partial class MainForm
 {
-    private readonly ComboBox _task = new() { Width = 160, DropDownStyle = ComboBoxStyle.DropDownList };
-    private readonly ComboBox _quality = new() { Width = 108, DropDownStyle = ComboBoxStyle.DropDownList };
-    private readonly NumericUpDown _limit = new() { Width = 72, Maximum = int.MaxValue };
-    private readonly CheckBox _eat = new() { Text = "自动吃食物", AutoSize = true };
-    private readonly CheckBox _record = new() { Text = "记录产物", AutoSize = true };
-    private readonly CheckBox _claim = new() { Text = "自动领足迹", AutoSize = true };
-    private readonly CheckBox _close = new() { Text = "完成关游戏", AutoSize = true };
-    private readonly Label _taskLog = new() { AutoEllipsis = true, Dock = DockStyle.Top, Height = 22,
-        Padding = new Padding(10, 2, 10, 0), Text = "任务待命", BackColor = ToolbarBg };
-    private readonly FlowLayoutPanel _taskPanel = new() { Dock = DockStyle.Top, Height = 38, AutoScroll = true,
-        WrapContents = false, Padding = new Padding(6, 3, 6, 0), BackColor = ToolbarBg };
+    private readonly ComboBox _task = new()
+    {
+        Width = 156,
+        DropDownStyle = ComboBoxStyle.DropDownList,
+        Margin = new Padding(0, 2, 6, 0),
+        BackColor = BtnNeutral,
+        ForeColor = TextPrimary,
+        FlatStyle = FlatStyle.Flat
+    };
+    private readonly Label _taskLog = new()
+    {
+        AutoEllipsis = true,
+        Dock = DockStyle.Fill,
+        Padding = new Padding(8, 0, 8, 0),
+        TextAlign = ContentAlignment.MiddleLeft,
+        Text = "任务待命",
+        ForeColor = TextMuted,
+        BackColor = ToolbarBg,
+        Cursor = Cursors.Hand
+    };
+    private readonly Panel _taskPanel = new()
+    {
+        Dock = DockStyle.Top,
+        Height = 34,
+        Padding = new Padding(8, 3, 8, 3),
+        BackColor = ToolbarBg
+    };
     private bool _loading;
+    private string _lastRunnerEnv = "";
     private string ConfigPath => Path.Combine(_paths.RootDir, "config", "suite_config.json");
-    private static readonly string[] Qualities = ["all", "gold_priority", "gold_only"];
 
     internal static void EnsureConfigExists(string path)
     {
@@ -36,43 +52,34 @@ internal sealed partial class MainForm
     private void AddTaskPanel()
     {
         _task.Items.AddRange(RunnerProcess.Labels);
-        _quality.Items.AddRange(["全部鱼影", "金影优先", "只钓金影"]);
-        var edit = MakeToolbarButton("完整配置", BtnNeutral, 86);
-        var reload = MakeToolbarButton("重载", BtnNeutral, 56);
-        var force = MakeToolbarButton("强停", AccentRed, 56);
-        edit.Click += (_, _) =>
+        var leftBar = new FlowLayoutPanel
         {
-            try
-            {
-                // Keep malformed JSON editable so the user can repair it.
-                EnsureConfigExists(ConfigPath);
-                Process.Start(new ProcessStartInfo("notepad.exe") { ArgumentList = { ConfigPath } });
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
-            {
-                MessageBox.Show(this, "无法打开完整配置 " + ex.Message);
-            }
+            Dock = DockStyle.Left,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            BackColor = Color.Transparent
         };
-        reload.Click += (_, _) => LoadTask(_task.SelectedIndex);
+        var force = MakeToolbarButton("强停", AccentRed, 54);
+        force.Height = 26;
+        force.Margin = new Padding(0, 1, 6, 0);
         force.Click += (_, _) => StopTask(true);
-        _taskPanel.Controls.AddRange([_task, new Label { Text = "数量 (0 无限)", AutoSize = true,
-            Padding = new Padding(0, 6, 0, 0) }, _limit, _quality, _eat, _record, _claim, _close, edit, reload, force]);
-        foreach (Control box in new Control[] { _eat, _record, _claim, _close })
-            box.Margin = new Padding(6, 7, 4, 0);
+        _toolTip.SetToolTip(force, "强制终止当前运行中的 Python 任务进程（应急使用）");
+
+        leftBar.Controls.Add(_task);
+        leftBar.Controls.Add(force);
+
+        _taskLog.Click += (_, _) => OpenWebDashboard();
+        _toolTip.SetToolTip(_taskLog, "点击在浏览器打开 Web 控制台查看完整日志与渔获统计");
+
         _task.SelectedIndexChanged += (_, _) =>
         {
-            if (!_loading && LoadTask(_task.SelectedIndex)) SaveChange("selected_task", null);
+            if (!_loading && LoadTask(_task.SelectedIndex)) SaveSelectedTask();
         };
-        _limit.ValueChanged += (_, _) => SaveChange("max_catches", (int)_limit.Value);
-        _quality.SelectedIndexChanged += (_, _) =>
-        {
-            if (_quality.SelectedIndex >= 0) SaveChange("target_quality", Qualities[_quality.SelectedIndex]);
-        };
-        _eat.CheckedChanged += (_, _) => SaveChange("auto_eat", _eat.Checked);
-        _record.CheckedChanged += (_, _) => SaveChange("record_harvest", _record.Checked);
-        _claim.CheckedChanged += (_, _) => SaveChange("auto_claim_footprints", _claim.Checked);
-        _close.CheckedChanged += (_, _) => SaveChange("close_game", _close.Checked);
-        Controls.Add(_taskLog);
+
+        _taskPanel.Controls.Add(_taskLog);
+        _taskPanel.Controls.Add(leftBar);
         Controls.Add(_taskPanel);
         LoadTask(-1);
     }
@@ -84,45 +91,32 @@ internal sealed partial class MainForm
         {
             var cfg = ReadOptions();
             if (index < 0) index = Math.Max(0, Array.IndexOf(RunnerProcess.Tasks, (string?)cfg["selected_task"]));
-            var p = cfg["tasks"]![RunnerProcess.Tasks[index]]!;
             _task.SelectedIndex = index;
-            _quality.Enabled = index != 2;
-            _quality.SelectedIndex = index == 2 ? -1 : Array.IndexOf(Qualities, (string?)p["target_quality"]);
-            _limit.Value = (int)p[(bool)p["custom_stop"]! ? "custom_target_catches" : "max_catches"]!;
-            _eat.Checked = (bool)p["auto_eat"]!;
-            _record.Checked = (bool)p["record_harvest"]!;
-            _claim.Checked = (bool)p["auto_claim_footprints"]!;
-            _close.Checked = (bool)p["close_game"]!;
             return true;
         }
         catch (Exception e) { _taskLog.Text = "配置加载失败 " + e.Message; return false; }
         finally { _loading = false; }
     }
 
-    private void SaveChange(string key, JsonNode? value)
+    private void SaveSelectedTask()
     {
         if (_loading || _task.SelectedIndex < 0) return;
         try
         {
             var cfg = ReadOptions();
             var name = RunnerProcess.Tasks[_task.SelectedIndex];
-            var p = cfg["tasks"]![name]!;
             cfg["selected_task"] = name;
-            if (key == "max_catches")
+            // Ensure auto_eat and record_harvest stay enabled by default unless explicitly configured otherwise
+            if (cfg["tasks"]?[name] is JsonObject taskObj)
             {
-                var count = (int)value!;
-                bool timed = (bool)p["custom_stop"]! && (int)p["custom_max_duration_minutes"]! > 0;
-                p["custom_stop"] = timed || count > 500;
-                p["custom_target_catches"] = timed || count > 500 ? count : 0;
-                p["max_catches"] = timed || count > 500 ? 0 : count;
+                if (taskObj["auto_eat"] is null) taskObj["auto_eat"] = true;
+                if (taskObj["record_harvest"] is null) taskObj["record_harvest"] = true;
             }
-            else if (key != "selected_task") p[key] = value;
             var tmp = ConfigPath + ".tmp";
             File.WriteAllText(tmp, cfg.ToJsonString(new JsonSerializerOptions(JsonSerializerOptions.Default) { WriteIndented = true }));
             File.Move(tmp, ConfigPath, true);
-            _taskLog.Text = "配置已保存，下次启动任务时生效";
         }
-        catch (Exception e) { MessageBox.Show("配置未保存 " + e.Message); LoadTask(_task.SelectedIndex); }
+        catch (Exception e) { _taskLog.Text = "配置未保存 " + e.Message; }
     }
 
     private void StopTask(bool force = false)
@@ -165,14 +159,16 @@ internal sealed partial class MainForm
             }
             catch { active = false; }
         }
+        string env = WebDashboardServer.ExtractEnvBucket(info.LastLog);
+        if (!string.IsNullOrEmpty(env)) _lastRunnerEnv = env;
         string state = info.State switch
         {
             "failed" => "失败", "stopped" => "已停止", "completed" => "已完成",
             _ when !active => "已退出", "running" => "运行中", "stopping" => "正在停止", _ => "启动中"
         };
         string detail = info.Message == info.LastLog ? info.Message : $"{info.Message}  {info.LastLog}";
-        _taskLog.Text = $"{label}  ·  {state}  ·  {detail}".Replace("\n", " ");
-        _toolTip.SetToolTip(_taskLog, _taskLog.Text);
+        _taskLog.Text = $"{label} · {state} · {detail}".Replace("\n", " ");
+        _toolTip.SetToolTip(_taskLog, _taskLog.Text + "\n（点击打开 Web 控制台）");
         return active;
     }
 

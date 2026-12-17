@@ -32,8 +32,8 @@ internal sealed partial class MainForm : Form
     private static readonly Color TextMuted = Color.FromArgb(156, 166, 184);
 
     private readonly AppPaths _paths;
-    private readonly FishingReportService _fishingReports;
     private readonly ChildGameProfileManager _profileManager;
+    private WebDashboardServer? _webServer;
     private readonly Panel _toolbar;
     private readonly Panel _rdpContainer;
     private readonly Panel _statusBar;
@@ -105,17 +105,15 @@ internal sealed partial class MainForm : Form
         _trigger = trigger;
         _autoFishOnStartup = trigger != null;
         _paths = SystemEnvironment.DetectPaths();
-        _fishingReports = new FishingReportService(_paths.RootDir);
         _profileManager = new ChildGameProfileManager(_paths.RootDir);
         // Crash-safe recovery: if a previous Child Session died abruptly (e.g. power cut),
         // automatically restore the Main Desktop's Ultra graphics + dGPU preference on launch.
         _profileManager.RestoreMainDesktopProfileIfNeeded(checkChildProcesses: true);
-        _fishingReports.CaptureBaseline();
 
         Text = "TideKit 桌面分身 · 星布谷地后台自动钓鱼";
         StartPosition = FormStartPosition.CenterScreen;
-        // 1280x720 logical RDP area + 130px chrome (46 toolbar + 38 taskPanel + 22 taskLog + 24 statusBar)
-        ClientSize = new Size(1280, 850);
+        // 1280x720 logical RDP area + 104px chrome (46 toolbar + 34 compact task bar + 24 statusBar)
+        ClientSize = new Size(1280, 824);
         MinimumSize = new Size(480, 320);
         BackColor = BgDark;
         ForeColor = TextPrimary;
@@ -212,8 +210,9 @@ internal sealed partial class MainForm : Form
         _btnPip.Click += (_, _) => TogglePipMode();
         _toolTip.SetToolTip(_btnPip, "缩放到屏幕右下角置顶监视钓鱼，并自动防误触锁定");
 
-        _btnReport = MakeToolbarButton("今日日报", BtnNeutral, 84);
-        _btnReport.Click += (_, _) => ShowTodayHarvestReport();
+        _btnReport = MakeToolbarButton("🌐 Web面板", AccentTeal, 90);
+        _btnReport.Click += (_, _) => OpenWebDashboard();
+        _toolTip.SetToolTip(_btnReport, "在浏览器打开 TideKit 网页控制台（实时渔获统计、日志查看与任务配置）");
         _btnMinimizeAfk = MakeToolbarButton("⬇ 隐藏挂机", BtnNeutral, 88);
         _btnMinimizeAfk.Click += (_, _) => HideToTrayForAfk();
         _toolTip.SetToolTip(_btnMinimizeAfk, "隐藏到系统托盘持续挂机（Ctrl+Alt+M），不占任务栏、不中断渲染与钓鱼");
@@ -457,7 +456,7 @@ internal sealed partial class MainForm : Form
         menu.Items.Add("启动米哈游启动器（仅游戏需要热更新时使用）", null, (_, _) => LaunchLauncherInChild());
         menu.Items.Add("将分身内《星布谷地》切到前台", null, (_, _) => FocusSpecificInChild("FOCUS_GAME", "星布谷地"));
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("🎣 查看今日钓鱼与赶海产物汇总", null, (_, _) => ShowTodayHarvestReport());
+        menu.Items.Add("🌐 打开 Web 控制台（渔获统计与日志）", null, (_, _) => OpenWebDashboard());
         return menu;
     }
 
@@ -604,7 +603,7 @@ internal sealed partial class MainForm : Form
         menu.Items.Add("安全停止任务 (Ctrl+Alt+K)", null, (_, _) => StopTask());
         menu.Items.Add("切换游戏与分身桌面 (Ctrl+Alt+S)", null, (_, _) => ToggleGameFocusInChild());
         menu.Items.Add("切换防误触锁 (Ctrl+Alt+L)", null, (_, _) => SetInputLocked(!_inputLocked));
-        menu.Items.Add("🎣 查看今日钓鱼与赶海产物汇总", null, (_, _) => ShowTodayHarvestReport());
+        menu.Items.Add("🌐 打开 Web 控制台（渔获统计与日志）", null, (_, _) => OpenWebDashboard());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("🛑 停止任务并待机（保留虚拟屏）", null, (_, _) =>
         {
@@ -645,6 +644,7 @@ internal sealed partial class MainForm : Form
         _pollTimer.Start();
         _cursorTimer.Start();
         StartHostControlPipeListener();
+        StartWebDashboardServer();
 
         // Auto-connect immediately on startup
         BeginInvoke(new Action(() =>
@@ -1128,10 +1128,6 @@ internal sealed partial class MainForm : Form
             // If the Child Session was logged off from inside the session (reason 2) or ended unexpectedly,
             // pop up harvest report if any fish were caught during this run, and restore Main Desktop graphics.
             TryRestoreMainProfileAsync("桌面分身已断开", delayMs: 600);
-            if (reason == 2 || !_childSessionId.HasValue)
-            {
-                CheckAndShowHarvestReport("桌面分身已注销 / 断开", onlyFinishedSessions: false, modal: false);
-            }
         }
     }
 
@@ -1146,14 +1142,6 @@ internal sealed partial class MainForm : Form
             bool gameOn = gameProcs.Count > 0;
             foreach (var p in gameProcs) p.Dispose();
 
-            // Trigger A1: TideKit stopped or finished a fishing session with >= 1 catch
-            CheckAndShowHarvestReport("TideKit 钓鱼任务已结束 / 中断", onlyFinishedSessions: true, modal: false);
-
-            // Trigger A2: TideKit process inside Child Session just exited after catching fish
-            if (_wasTaskRunningInChild && !taskOn)
-            {
-                CheckAndShowHarvestReport("TideKit 已退出", onlyFinishedSessions: false, modal: false);
-            }
             _wasTaskRunningInChild = taskOn;
 
             // Trigger B0: Once Child Session game has initialized on iGPU (>=15s uptime), restore UserGpuPreferences early
@@ -1207,59 +1195,78 @@ internal sealed partial class MainForm : Form
         }
     }
 
-    private void CheckAndShowHarvestReport(string triggerSource, bool onlyFinishedSessions, bool modal)
+    private void StartWebDashboardServer()
     {
-        try
-        {
-            var report = _fishingReports.CollectDeltaReport(
-                triggerSource: triggerSource,
-                onlyFinishedSessions: onlyFinishedSessions,
-                saveToFile: true,
-                commitSnapshot: true);
-
-            // Strictly do NOT pop up if no fishing happened or 0 fish were caught
-            if (report is null || report.TotalCatches <= 0)
-                return;
-
-            void ShowReportUi()
+        if (_webServer is not null) return;
+        _webServer = new WebDashboardServer(
+            _paths.RootDir,
+            BuildWebRuntimeSnapshot,
+            startTaskHandler: task =>
             {
-                var dlg = new FishingReportForm(report, _fishingReports.ReportsDir, _appIcon);
-                if (modal)
-                {
-                    using (dlg)
-                    {
-                        dlg.ShowDialog();
-                    }
-                }
-                else
-                {
-                    dlg.Show();
-                    dlg.Activate();
-                }
-            }
-
-            if (InvokeRequired)
-                Invoke(ShowReportUi);
-            else
-                ShowReportUi();
-        }
-        catch
-        {
-        }
+                int idx = Array.IndexOf(RunnerProcess.Tasks, task);
+                if (idx < 0) return (false, "未知任务");
+                if (IsDisposed) return (false, "主窗体已关闭");
+                BeginInvoke(() => StartTask(idx, hide: false));
+                return (true, $"已触发启动「{RunnerProcess.Labels[idx]}」");
+            },
+            stopTaskHandler: force =>
+            {
+                if (IsDisposed) return (false, "主窗体已关闭");
+                if (!EnsureChildSessionId(out uint sid)) return (false, "分身会话未就绪");
+                BeginInvoke(() => { if (_autoFishRunning) CancelAutoFishPipeline("已从 Web 面板取消启动"); });
+                if (SessionAgent.TrySendCommand(sid, force ? "FORCE_TASK" : "STOP_TASK", out var reply, 3200))
+                    return (true, reply == "OK|STOPPING" ? "正在安全停止，等待统计刷盘" : "已停止任务");
+                return (false, "停止失败：" + reply);
+            });
+        _webServer.Start();
     }
 
-    private void ShowTodayHarvestReport()
+    private WebRuntimeSnapshot BuildWebRuntimeSnapshot()
     {
-        var report = _fishingReports.BuildTodayReport(saveToFile: true);
-        if (report is null || report.TotalCatches <= 0)
+        uint? sid = _childSessionId ?? SystemEnvironment.TryGetChildSessionId();
+        bool gameOn = sid.HasValue && SystemEnvironment.HasAnyProcessInSession(sid.Value, "PetitPlanet");
+        RunnerSnapshot? snap = sid.HasValue ? RunnerProcess.Read(_paths.RootDir, sid.Value) : null;
+        string taskName = snap?.TaskName ?? "";
+        int idx = Array.IndexOf(RunnerProcess.Tasks, taskName);
+        string taskLabel = idx >= 0 ? RunnerProcess.Labels[idx] : "";
+        string state = snap?.State ?? "idle";
+        int? pid = snap?.Pid;
+        if (pid.HasValue && sid.HasValue && state is "starting" or "connected" or "connecting" or "running" or "stopping")
         {
-            SetStatus("今日（06:00 起）暂无钓鱼与赶海产物记录。", TextMuted);
-            MessageBox.Show("今日（06:00 起）还没有钓鱼与赶海产物记录。", "TideKit 钓鱼与赶海产物", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return;
+            try
+            {
+                using var p = Process.GetProcessById(pid.Value);
+                if (p.SessionId != sid.Value || p.HasExited) state = "stopped";
+            }
+            catch { state = "stopped"; }
         }
-        var dlg = new FishingReportForm(report, _fishingReports.ReportsDir, _appIcon);
-        dlg.Show();
-        dlg.Activate();
+        string env = WebDashboardServer.ExtractEnvBucket(snap?.LastLog ?? "");
+        if (string.IsNullOrEmpty(env)) env = _lastRunnerEnv;
+        return new WebRuntimeSnapshot(
+            HostAttached: true,
+            ChildSessionId: sid,
+            GameRunning: gameOn,
+            RunnerPid: pid,
+            TaskName: taskName,
+            TaskLabel: taskLabel,
+            State: state,
+            Message: snap?.Message ?? "",
+            LastLog: snap?.LastLog ?? "",
+            EnvBucket: env);
+    }
+
+    private void OpenWebDashboard()
+    {
+        StartWebDashboardServer();
+        if (_webServer is not null && _webServer.IsRunning)
+        {
+            _webServer.OpenInBrowser();
+            SetStatus($"已在浏览器打开 Web 控制台：{_webServer.BaseUrl}", AccentGreen);
+        }
+        else
+        {
+            SetStatus("无法启动本地 Web 控制台端口，请检查端口占用。", AccentRed);
+        }
     }
 
     private bool LaunchPetitPlanetInChild(int width, int height, bool interactive = true)
@@ -1749,9 +1756,6 @@ internal sealed partial class MainForm : Form
             _wasTaskRunningInChild = false;
             SetStatus($"任务和分身内游戏已退出，保留虚拟屏待机。", AccentGreen);
 
-            // Show Fishing Harvest Report before parking into tray (silent if 0 catches)
-            CheckAndShowHarvestReport("停止任务并待机", onlyFinishedSessions: false, modal: false);
-
             // Phase 2: Park blank idle Child Session into system tray WITHOUT disconnecting RDP!
             if (!IsDisposed)
             {
@@ -1836,8 +1840,6 @@ internal sealed partial class MainForm : Form
             _wasTaskRunningInChild = false;
             SetStatus($"已请求注销桌面分身 Session {sid.Value}。", AccentAmber);
 
-            CheckAndShowHarvestReport("关闭 / 注销桌面分身", onlyFinishedSessions: false, modal: exitAfter);
-
             if (exitAfter && !IsDisposed)
             {
                 _forceExit = true;
@@ -1873,7 +1875,7 @@ internal sealed partial class MainForm : Form
             var result = MessageBox.Show(
                 "桌面分身正在运行中，请选择操作：\n\n" +
                 "• 点「是(Y)」：隐藏到系统托盘继续运行任务（推荐）\n" +
-                "• 点「否(N)」：停止任务、关闭分身内的游戏并最小化到托盘（保留虚拟屏，若有产物会弹出汇总）\n" +
+                "• 点「否(N)」：停止任务、关闭分身内的游戏并最小化到托盘（保留虚拟屏）\n" +
                 "• 点「取消」：留在当前窗口\n\n" +
                 "提示：如需彻底注销分身并退出程序，请在主桌面未开其他游戏时点「🛑 注销」或右键托盘选择彻底注销。",
                 "关闭 TideKit 桌面分身",
@@ -1895,10 +1897,6 @@ internal sealed partial class MainForm : Form
             e.Cancel = true;
             _ = StopAppsAndStandbyInTrayAsync();
         }
-        else
-        {
-            CheckAndShowHarvestReport("关闭桌面分身", onlyFinishedSessions: false, modal: true);
-        }
     }
 
     private void MainForm_FormClosed(object? sender, FormClosedEventArgs e)
@@ -1907,6 +1905,8 @@ internal sealed partial class MainForm : Form
         try { _autoFishCts?.Cancel(); } catch { }
         try { _hostControlPipeCts?.Cancel(); } catch { }
         ReleaseCursorConfinement(clearInteraction: true);
+        _webServer?.Dispose();
+        _webServer = null;
         _rawBridge?.Dispose();
         _rawBridge = null;
         _cursorTimer.Stop();
@@ -1969,6 +1969,15 @@ internal sealed partial class MainForm : Form
                     {
                         writer.WriteLineAsync("OK|HOST|v2".AsMemory(), ioCts.Token).GetAwaiter().GetResult();
                         writer.FlushAsync(ioCts.Token).GetAwaiter().GetResult();
+                    }
+                    else if (cmd == "OPEN_WEB")
+                    {
+                        writer.WriteLineAsync("OK|OPENING".AsMemory(), ioCts.Token).GetAwaiter().GetResult();
+                        writer.FlushAsync(ioCts.Token).GetAwaiter().GetResult();
+                        if (!IsDisposed)
+                        {
+                            BeginInvoke(OpenWebDashboard);
+                        }
                     }
                     else if (cmd is "AUTO_FISH" or "AUTO_RIVER_FISH" or "AUTO_BEACH")
                     {
