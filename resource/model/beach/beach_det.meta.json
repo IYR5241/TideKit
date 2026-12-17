@@ -1,0 +1,26 @@
+{
+  "version": "dual7_allweather_v5_yolov8n",
+  "time_slot": "evening+night",
+  "input_size": [
+    640,
+    384
+  ],
+  "names": {
+    "0": "critter",
+    "1": "lobster_lookback_calm",
+    "2": "lobster_lookback_claw",
+    "3": "lobster_spin_away",
+    "4": "lobster_spin_facing",
+    "5": "hole_occupied",
+    "6": "reef_rock"
+  },
+  "class_thresholds": {
+    "critter": 0.14,
+    "lobster_lookback_calm": 0.36,
+    "lobster_lookback_claw": 0.2,
+    "lobster_spin_away": 0.25,
+    "lobster_spin_facing": 0.25,
+    "hole_occupied": 0.32,
+    "reef_rock": 0.51
+  }
+}

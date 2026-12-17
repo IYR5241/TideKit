@@ -1,0 +1,480 @@
+{
+  "version": "universal_coast_v1",
+  "canvas_wh": [
+    973,
+    717
+  ],
+  "map_1280_viewport_roi": [
+    115,
+    75,
+    1080,
+    400
+  ],
+  "template_scale_vs_1280": 0.5,
+  "island_center": [
+    486.5,
+    358.5
+  ],
+  "pier_center": [
+    266,
+    658
+  ],
+  "zones": [
+    {
+      "id": 0,
+      "name": "north_shoal",
+      "bbox": [
+        345,
+        20,
+        420,
+        105
+      ],
+      "center": [
+        555.0,
+        72.0
+      ]
+    },
+    {
+      "id": 1,
+      "name": "east_shoal",
+      "bbox": [
+        835,
+        165,
+        95,
+        300
+      ],
+      "center": [
+        882.0,
+        315.0
+      ]
+    },
+    {
+      "id": 2,
+      "name": "south_shoal",
+      "bbox": [
+        315,
+        545,
+        445,
+        160
+      ],
+      "center": [
+        538.0,
+        625.0
+      ]
+    },
+    {
+      "id": 3,
+      "name": "west_shoal",
+      "bbox": [
+        35,
+        235,
+        95,
+        155
+      ],
+      "center": [
+        82.0,
+        312.0
+      ]
+    }
+  ],
+  "reefs": [
+    {
+      "id": 0,
+      "zone": "north_shoal",
+      "x": 366,
+      "y": 86
+    },
+    {
+      "id": 1,
+      "zone": "north_shoal",
+      "x": 420,
+      "y": 74
+    },
+    {
+      "id": 2,
+      "zone": "north_shoal",
+      "x": 506,
+      "y": 78
+    },
+    {
+      "id": 3,
+      "zone": "north_shoal",
+      "x": 555,
+      "y": 52
+    },
+    {
+      "id": 4,
+      "zone": "north_shoal",
+      "x": 612,
+      "y": 72
+    },
+    {
+      "id": 5,
+      "zone": "north_shoal",
+      "x": 702,
+      "y": 78
+    },
+    {
+      "id": 6,
+      "zone": "east_shoal",
+      "x": 868,
+      "y": 212
+    },
+    {
+      "id": 7,
+      "zone": "east_shoal",
+      "x": 878,
+      "y": 355
+    },
+    {
+      "id": 8,
+      "zone": "east_shoal",
+      "x": 878,
+      "y": 412
+    },
+    {
+      "id": 9,
+      "zone": "south_shoal",
+      "x": 620,
+      "y": 636
+    },
+    {
+      "id": 10,
+      "zone": "south_shoal",
+      "x": 574,
+      "y": 578
+    },
+    {
+      "id": 11,
+      "zone": "south_shoal",
+      "x": 546,
+      "y": 610
+    },
+    {
+      "id": 12,
+      "zone": "south_shoal",
+      "x": 520,
+      "y": 654
+    },
+    {
+      "id": 13,
+      "zone": "south_shoal",
+      "x": 470,
+      "y": 588
+    },
+    {
+      "id": 14,
+      "zone": "south_shoal",
+      "x": 454,
+      "y": 622
+    },
+    {
+      "id": 15,
+      "zone": "west_shoal",
+      "x": 52,
+      "y": 352
+    },
+    {
+      "id": 16,
+      "zone": "west_shoal",
+      "x": 94,
+      "y": 285
+    }
+  ],
+  "waypoints": [
+    {
+      "idx": 0,
+      "x": 214,
+      "y": 693,
+      "zone": "pier"
+    },
+    {
+      "idx": 1,
+      "x": 179,
+      "y": 661,
+      "zone": "sand"
+    },
+    {
+      "idx": 2,
+      "x": 155,
+      "y": 614,
+      "zone": "sand"
+    },
+    {
+      "idx": 3,
+      "x": 102,
+      "y": 584,
+      "zone": "sand"
+    },
+    {
+      "idx": 4,
+      "x": 89,
+      "y": 518,
+      "zone": "sand"
+    },
+    {
+      "idx": 5,
+      "x": 98,
+      "y": 452,
+      "zone": "sand"
+    },
+    {
+      "idx": 6,
+      "x": 99,
+      "y": 388,
+      "zone": "west_shoal"
+    },
+    {
+      "idx": 7,
+      "x": 111,
+      "y": 321,
+      "zone": "west_shoal"
+    },
+    {
+      "idx": 8,
+      "x": 81,
+      "y": 290,
+      "zone": "west_shoal"
+    },
+    {
+      "idx": 9,
+      "x": 101,
+      "y": 247,
+      "zone": "west_shoal"
+    },
+    {
+      "idx": 10,
+      "x": 79,
+      "y": 192,
+      "zone": "sand"
+    },
+    {
+      "idx": 11,
+      "x": 112,
+      "y": 133,
+      "zone": "sand"
+    },
+    {
+      "idx": 12,
+      "x": 177,
+      "y": 137,
+      "zone": "sand"
+    },
+    {
+      "idx": 13,
+      "x": 243,
+      "y": 131,
+      "zone": "sand"
+    },
+    {
+      "idx": 14,
+      "x": 309,
+      "y": 130,
+      "zone": "sand"
+    },
+    {
+      "idx": 15,
+      "x": 375,
+      "y": 139,
+      "zone": "north_shoal"
+    },
+    {
+      "idx": 16,
+      "x": 404,
+      "y": 100,
+      "zone": "north_shoal"
+    },
+    {
+      "idx": 17,
+      "x": 418,
+      "y": 51,
+      "zone": "north_shoal"
+    },
+    {
+      "idx": 18,
+      "x": 427,
+      "y": 66,
+      "zone": "north_shoal"
+    },
+    {
+      "idx": 19,
+      "x": 477,
+      "y": 86,
+      "zone": "north_shoal"
+    },
+    {
+      "idx": 20,
+      "x": 513,
+      "y": 69,
+      "zone": "north_shoal"
+    },
+    {
+      "idx": 21,
+      "x": 566,
+      "y": 87,
+      "zone": "north_shoal"
+    },
+    {
+      "idx": 22,
+      "x": 618,
+      "y": 85,
+      "zone": "north_shoal"
+    },
+    {
+      "idx": 23,
+      "x": 625,
+      "y": 84,
+      "zone": "north_shoal"
+    },
+    {
+      "idx": 24,
+      "x": 674,
+      "y": 100,
+      "zone": "north_shoal"
+    },
+    {
+      "idx": 25,
+      "x": 738,
+      "y": 108,
+      "zone": "north_shoal"
+    },
+    {
+      "idx": 26,
+      "x": 803,
+      "y": 109,
+      "zone": "sand"
+    },
+    {
+      "idx": 27,
+      "x": 868,
+      "y": 126,
+      "zone": "sand"
+    },
+    {
+      "idx": 28,
+      "x": 850,
+      "y": 186,
+      "zone": "east_shoal"
+    },
+    {
+      "idx": 29,
+      "x": 851,
+      "y": 251,
+      "zone": "east_shoal"
+    },
+    {
+      "idx": 30,
+      "x": 853,
+      "y": 316,
+      "zone": "east_shoal"
+    },
+    {
+      "idx": 31,
+      "x": 847,
+      "y": 383,
+      "zone": "east_shoal"
+    },
+    {
+      "idx": 32,
+      "x": 833,
+      "y": 439,
+      "zone": "east_shoal"
+    },
+    {
+      "idx": 33,
+      "x": 850,
+      "y": 483,
+      "zone": "east_shoal"
+    },
+    {
+      "idx": 34,
+      "x": 814,
+      "y": 540,
+      "zone": "sand"
+    },
+    {
+      "idx": 35,
+      "x": 750,
+      "y": 559,
+      "zone": "south_shoal"
+    },
+    {
+      "idx": 36,
+      "x": 687,
+      "y": 557,
+      "zone": "south_shoal"
+    },
+    {
+      "idx": 37,
+      "x": 621,
+      "y": 554,
+      "zone": "south_shoal"
+    },
+    {
+      "idx": 38,
+      "x": 586,
+      "y": 590,
+      "zone": "south_shoal"
+    },
+    {
+      "idx": 39,
+      "x": 561,
+      "y": 550,
+      "zone": "south_shoal"
+    },
+    {
+      "idx": 40,
+      "x": 493,
+      "y": 556,
+      "zone": "south_shoal"
+    },
+    {
+      "idx": 41,
+      "x": 491,
+      "y": 651,
+      "zone": "south_shoal"
+    },
+    {
+      "idx": 42,
+      "x": 464,
+      "y": 599,
+      "zone": "south_shoal"
+    },
+    {
+      "idx": 43,
+      "x": 454,
+      "y": 636,
+      "zone": "south_shoal"
+    },
+    {
+      "idx": 44,
+      "x": 400,
+      "y": 617,
+      "zone": "south_shoal"
+    },
+    {
+      "idx": 45,
+      "x": 308,
+      "y": 695,
+      "zone": "pier"
+    },
+    {
+      "idx": 46,
+      "x": 313,
+      "y": 653,
+      "zone": "pier"
+    },
+    {
+      "idx": 47,
+      "x": 333,
+      "y": 607,
+      "zone": "south_shoal"
+    },
+    {
+      "idx": 48,
+      "x": 268,
+      "y": 703,
+      "zone": "pier"
+    }
+  ]
+}

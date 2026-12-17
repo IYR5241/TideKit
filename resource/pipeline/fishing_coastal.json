@@ -1,0 +1,24 @@
+{
+  "MaaPetit_CoastalFishing": {
+    "recognition": "DirectHit",
+    "action": "Custom",
+    "custom_action": "maapetit.coastal_fishing",
+    "custom_action_param": {
+      "max_catches": 0,
+      "patrol_profile": "contour_2d",
+      "bite_timeout": 18.0,
+      "reel_timeout": 45.0,
+      "auto_eat": true,
+      "target_quality": "all",
+      "record_harvest": true,
+      "coast_offset_px": 45,
+      "custom_stop": false,
+      "auto_claim_footprints": false,
+      "custom_target_catches": 0,
+      "custom_max_duration_minutes": 0,
+      "env_mode": "profile",
+      "allow_start_map_return": false
+    },
+    "timeout": 7200000
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "version": "state_cls_allweather_v2_yolo11s-cls",
+  "input_size": [
+    128,
+    128
+  ],
+  "names": {
+    "0": "hole_empty",
+    "1": "hole_occupied",
+    "2": "lookback_calm",
+    "3": "lookback_claw",
+    "4": "rush_shrimp"
+  }
+}

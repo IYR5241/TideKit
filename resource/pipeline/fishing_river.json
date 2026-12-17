@@ -1,0 +1,23 @@
+{
+  "MaaPetit_RiverFishing": {
+    "recognition": "DirectHit",
+    "action": "Custom",
+    "custom_action": "maapetit.river_fishing",
+    "custom_action_param": {
+      "max_catches": 0,
+      "bite_timeout": 12.5,
+      "reel_timeout": 15.0,
+      "auto_eat": true,
+      "target_quality": "all",
+      "record_harvest": true,
+      "bank_offset_px": 46,
+      "custom_stop": false,
+      "auto_claim_footprints": false,
+      "custom_target_catches": 0,
+      "custom_max_duration_minutes": 0,
+      "env_mode": "profile",
+      "max_spot_casts": 8
+    },
+    "timeout": 7200000
+  }
+}
