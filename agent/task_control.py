@@ -328,7 +328,7 @@ class ForegroundSession:
                         break
                 else:
                     stable_since = None
-                    # Inside Child Session, pause politely while the user intentionally operates StarryCoastSuite.
+                    # Inside Child Session, pause politely while the user intentionally operates TideKit.
                     if bring_back and is_child_session() and is_maa_foreground():
                         wall_time.sleep(.05)
                         continue

@@ -1,6 +1,6 @@
 using System.Security.Principal;
 
-namespace StarryCoastSuite;
+namespace TideKit;
 
 /// <summary>
 /// Registers a short-lived Windows Task Scheduler SessionStateChange (RemoteConnect) task
@@ -9,7 +9,7 @@ namespace StarryCoastSuite;
 /// </summary>
 internal static class SessionAgentBootstrap
 {
-    private const string TaskName = "StarryCoastSuite_ChildAgentBootstrap";
+    private const string TaskName = "TideKit_ChildAgentBootstrap";
 
     // Task Scheduler 2.0 constants
     private const int TASK_TRIGGER_LOGON = 9;
@@ -41,7 +41,7 @@ internal static class SessionAgentBootstrap
 
             string userId = WindowsIdentity.GetCurrent().Name;
 
-            taskDef.RegistrationInfo.Description = "Transient helper to attach StarryCoastSuite Desktop Clone session agent into Child Session";
+            taskDef.RegistrationInfo.Description = "Transient helper to attach TideKit Desktop Clone session agent into Child Session";
             taskDef.Principal.UserId = userId;
             taskDef.Principal.LogonType = TASK_LOGON_INTERACTIVE_TOKEN;
             taskDef.Principal.RunLevel = TASK_RUNLEVEL_HIGHEST;

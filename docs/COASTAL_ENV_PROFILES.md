@@ -1,6 +1,6 @@
 # 海岸海钓分环境配置与维护手册
 
-适用于 StarryCoastSuite 海岸巡逻海钓。当前配置版本为 2，兼容版本 1。以下路径均相对于套件根目录。另见[三模块维护说明](ENV_CALIBRATION_GUIDE.md)。
+适用于 TideKit 海岸巡逻海钓。当前配置版本为 2，兼容版本 1。以下路径均相对于套件根目录。另见[三模块维护说明](ENV_CALIBRATION_GUIDE.md)。
 
 **只调一个环境时，只改 [配置文件](../config/coastal_env_profiles.json) 的 `environments.<目标桶>.<分组>.<字段>`。保留 `defaults`、其他环境和源码基线。** 配置按海岸任务启动时的文件内容生效，运行中不热加载、不自动写回。
 

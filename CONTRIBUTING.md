@@ -1,4 +1,4 @@
-# 参与 StarryCoastSuite 开发
+# 参与 TideKit 开发
 
 从可复现的问题或明确的行为变化开始。对视觉识别的改动，请说明任务名、视角、环境桶、预期行为和实际行为。优先使用合成帧或最小参数样例复现。
 
@@ -26,7 +26,7 @@ python -m venv .venv
 使用 `.\.venv\Scripts\python.exe -m unittest discover -s tests -v` 可以逐项查看两组测试。仿真默认生成 84 帧，使用 `--module river --weather HeavyRain --hour 12 --details` 可缩小范围。诊断标签允许为空。新增分类规则时要同时覆盖命中、回退和相邻条件，避免只检查程序是否退出。
 
 ```powershell
-dotnet build desktop_clone/StarryCoastSuite.csproj -c Release -warnaserror
+dotnet build desktop_clone/TideKit.csproj -c Release -warnaserror
 ```
 
 [持续集成](.github/workflows/ci.yml) 在 Windows 上分别构建桌面端和验证 Python 源码。标准库套件先于图像依赖安装执行。需要原生库的检查放入完整自检，避免在导入配置、列举任务或处理预先停止请求时初始化推理引擎。

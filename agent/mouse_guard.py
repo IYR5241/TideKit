@@ -109,7 +109,7 @@ def yield_for_user_idle(
 ) -> bool:
     """Wait for a natural keyboard/mouse pause before a brief focus pulse.
 
-    Uses a shorter pause (400ms) when the user is on StarryCoastSuite itself, and a
+    Uses a shorter pause (400ms) when the user is on TideKit itself, and a
     longer pause (1000ms) when the user is typing/working in another app so
     active typing or IME candidate selection is not interrupted.
     """

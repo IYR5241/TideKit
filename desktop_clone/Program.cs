@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace StarryCoastSuite;
+namespace TideKit;
 
 internal static class Program
 {
@@ -14,7 +14,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         if (args.FirstOrDefault() == "--morning-guardian")
-            return StarryCoastSuiteMorningGuard.Program.Run(args[1..]);
+            return TideKitMorningGuard.Program.Run(args[1..]);
         // Built-in in-session agent mode (runs inside Child Session if launched with --session-agent)
         if (args.Length > 0 && args[0].Equals("--session-agent", StringComparison.OrdinalIgnoreCase))
         {
@@ -94,7 +94,7 @@ internal static class Program
         // Isolated unit test for Child Session graphics + GPU preference swap/restore (uses temporary HKCU keys only)
         if (args.Length > 0 && args[0].Equals("--test-profile-isolation", StringComparison.OrdinalIgnoreCase))
         {
-            string tempDir = Path.Combine(Path.GetTempPath(), "StarryCoastSuiteProfileTest_" + Guid.NewGuid().ToString("N")[..8]);
+            string tempDir = Path.Combine(Path.GetTempPath(), "TideKitProfileTest_" + Guid.NewGuid().ToString("N")[..8]);
             Directory.CreateDirectory(tempDir);
             try
             {
@@ -159,21 +159,21 @@ internal static class Program
                 return 2;
             }
             MessageBox.Show(
-                "检测到你当前已在桌面分身（远程/子会话）中，请在主桌面运行「StarryCoastSuite 桌面分身」。",
-                "StarryCoastSuite 桌面分身",
+                "检测到你当前已在桌面分身（远程/子会话）中，请在主桌面运行「TideKit 桌面分身」。",
+                "TideKit 桌面分身",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
             return 0;
         }
 
         // Single-instance check on main desktop
-        var mutex = new Mutex(true, @"Local\StarryCoastSuite_Host_Singleton", out bool createdNew);
+        var mutex = new Mutex(true, @"Local\TideKit_Host_Singleton", out bool createdNew);
         try
         {
             if (!createdNew)
             {
                 if (trigger != null) return TrySignalExistingHost(trigger) ? 0 : 3;
-                MessageBox.Show("桌面分身已在运行，请从任务栏或托盘打开。", "StarryCoastSuite");
+                MessageBox.Show("桌面分身已在运行，请从任务栏或托盘打开。", "TideKit");
                 return 0;
             }
 
@@ -192,7 +192,7 @@ internal static class Program
         }
     }
 
-    internal const string HostControlPipeName = "StarryCoastSuiteClone_Host_Control";
+    internal const string HostControlPipeName = "TideKitClone_Host_Control";
 
     private static bool TrySignalExistingHost(string command) =>
         TrySignalNamedPipe(HostControlPipeName, command, timeoutMs: 2500, out _);
@@ -225,7 +225,7 @@ internal static class Program
 
     private static bool RunHostPipeSelfTest(out string summary)
     {
-        string testPipe = "StarryCoastSuiteClone_Host_Test_" + Guid.NewGuid().ToString("N")[..8];
+        string testPipe = "TideKitClone_Host_Test_" + Guid.NewGuid().ToString("N")[..8];
         using var cts = new CancellationTokenSource();
         var ct = cts.Token;
         var received = new List<string>();

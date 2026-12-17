@@ -1,7 +1,7 @@
 using System.Text;
 using System.Text.Json;
 
-namespace StarryCoastSuite;
+namespace TideKit;
 
 internal sealed record FishItemSummary(
     string Name,
@@ -355,7 +355,7 @@ internal sealed class FishingReportService
     {
         var sb = new StringBuilder();
         sb.AppendLine("========================================");
-        sb.AppendLine($"🎣 StarryCoastSuite · {title}");
+        sb.AppendLine($"🎣 TideKit · {title}");
         sb.AppendLine("========================================");
         sb.AppendLine($"触发时机：{triggerSource}");
         sb.AppendLine($"任务模式：{modesText}");

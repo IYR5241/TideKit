@@ -8,7 +8,7 @@ import os
 
 def is_child_session() -> bool:
     """Return True when running inside a Windows Child Session (Desktop Clone)."""
-    if os.environ.get("STARRY_CHILD_SESSION", "").strip() == "1":
+    if os.environ.get("TIDEKIT_CHILD_SESSION", "").strip() == "1":
         return True
     if os.name != "nt":
         return False
@@ -27,7 +27,7 @@ def is_child_session() -> bool:
 
 
 def is_maa_foreground() -> bool:
-    """Return True when the foreground window in the current session belongs to StarryCoastSuite."""
+    """Return True when the foreground window in the current session belongs to TideKit."""
     if os.name != "nt":
         return False
     try:

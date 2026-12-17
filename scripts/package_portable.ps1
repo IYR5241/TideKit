@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location -LiteralPath $root
 try {
-    if ($Rebuild -or -not (Test-Path -LiteralPath StarryCoastSuite.exe)) {
+    if ($Rebuild -or -not (Test-Path -LiteralPath TideKit.exe)) {
         & "$PSScriptRoot\build.ps1"
     }
     & .\python\python.exe -B -X utf8 agent/standalone_runner.py --self-check --config config/suite_config.example.json

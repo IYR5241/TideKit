@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace StarryCoastSuite;
+namespace TideKit;
 
 internal static class ReportSmokeTest
 {

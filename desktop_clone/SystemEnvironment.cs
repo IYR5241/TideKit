@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.Win32;
 
-namespace StarryCoastSuite;
+namespace TideKit;
 
 internal sealed record AppPaths(
     string RootDir,
@@ -303,7 +303,7 @@ internal static class SystemEnvironment
                 return false;
             }
 
-            // Build environment block for target user + extra env vars (STARRY_CHILD_SESSION=1)
+            // Build environment block for target user + extra env vars (TIDEKIT_CHILD_SESSION=1)
             IntPtr envPtr = IntPtr.Zero;
             uint creationFlags = NativeMethods.NORMAL_PRIORITY_CLASS;
             if (NativeMethods.CreateEnvironmentBlock(out pEnvBlock, hDupToken, false))

@@ -1,5 +1,5 @@
 #nullable disable
-using StarryCoastSuite;
+using TideKit;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -13,7 +13,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-namespace StarryCoastSuiteMorningGuard
+namespace TideKitMorningGuard
 {
     internal static class NativePower
     {
@@ -130,14 +130,14 @@ namespace StarryCoastSuiteMorningGuard
         public const int TargetHour = 6;
         public const int TargetMinute = 30;
         public const int WaitNoAcSeconds = 300; // 5 minutes
-        public const string ScheduledTaskName = "StarryCoastSuite_MorningAutoFish_0630";
+        public const string ScheduledTaskName = "TideKit_MorningAutoFish_0630";
 
         public static string BaseDir
         {
             get { return AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\', '/'); }
         }
 
-        public static string CloneExePath => Path.Combine(BaseDir, "StarryCoastSuite.exe");
+        public static string CloneExePath => Path.Combine(BaseDir, "TideKit.exe");
         public static string LogsDir
         {
             get
@@ -467,7 +467,7 @@ namespace StarryCoastSuiteMorningGuard
         public static int RunMorningCheck(bool isScheduled, bool force, bool dryRun, bool simulateNoAc, int overrideWaitSec)
         {
             bool createdNew;
-            using (Mutex runMutex = NativePower.TryAcquireCrossSessionMutex("StarryCoastSuite_MorningAutoFish_RunMutex_v1", out createdNew))
+            using (Mutex runMutex = NativePower.TryAcquireCrossSessionMutex("TideKit_MorningAutoFish_RunMutex_v1", out createdNew))
             {
                 if (runMutex == null || !createdNew)
                 {
@@ -575,7 +575,7 @@ namespace StarryCoastSuiteMorningGuard
 
                     if (alreadyFishing)
                     {
-                        GuardConfig.Log("检测到 StarryCoastSuite 当前已在执行钓海鱼任务，无需重复启动，继续保持防休眠守护。");
+                        GuardConfig.Log("检测到 TideKit 当前已在执行钓海鱼任务，无需重复启动，继续保持防休眠守护。");
                     }
                     else
                     {
@@ -967,7 +967,7 @@ namespace StarryCoastSuiteMorningGuard
 
             // Default: run resident tray guardian (--daemon) strictly once on Main Desktop
             bool createdNew;
-            using (Mutex daemonMutex = NativePower.TryAcquireCrossSessionMutex("StarryCoastSuite_MorningDaemon_v1", out createdNew))
+            using (Mutex daemonMutex = NativePower.TryAcquireCrossSessionMutex("TideKit_MorningDaemon_v1", out createdNew))
             {
                 if (daemonMutex == null || !createdNew)
                 {

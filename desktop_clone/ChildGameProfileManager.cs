@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Win32;
 
-namespace StarryCoastSuite;
+namespace TideKit;
 
 internal enum ChildGraphicsQualityMode
 {
@@ -827,8 +827,8 @@ internal sealed class ChildGameProfileManager
     public static (bool Ok, string Summary) RunIsolatedSelfTest(string tempRootDir)
     {
         string testId = Guid.NewGuid().ToString("N")[..10];
-        string testGameKey = $@"Software\miHoYo\_StarryCoastSuiteProfileTest_{testId}";
-        string testGpuKey = $@"Software\Microsoft\DirectX\_StarryCoastSuiteGpuTest_{testId}";
+        string testGameKey = $@"Software\miHoYo\_TideKitProfileTest_{testId}";
+        string testGpuKey = $@"Software\Microsoft\DirectX\_TideKitGpuTest_{testId}";
         string fakeExe = Path.Combine(Path.GetTempPath(), "PetitPlanet.exe");
 
         try

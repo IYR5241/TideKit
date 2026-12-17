@@ -10,7 +10,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Win32;
 
-namespace StarryCoastSuite;
+namespace TideKit;
 
 internal sealed partial class MainForm : Form
 {
@@ -112,7 +112,7 @@ internal sealed partial class MainForm : Form
         _profileManager.RestoreMainDesktopProfileIfNeeded(checkChildProcesses: true);
         _fishingReports.CaptureBaseline();
 
-        Text = "StarryCoastSuite 桌面分身 · 星布谷地后台自动钓鱼";
+        Text = "TideKit 桌面分身 · 星布谷地后台自动钓鱼";
         StartPosition = FormStartPosition.CenterScreen;
         // 1280x720 logical RDP area + 72px chrome = exact 1:1 1920x1080 physical pixels on 150% 2K laptops
         ClientSize = new Size(1280, 866);
@@ -318,7 +318,7 @@ internal sealed partial class MainForm : Form
         _trayIcon = new NotifyIcon
         {
             Icon = _appIcon ?? SystemIcons.Application,
-            Text = "StarryCoastSuite 桌面分身",
+            Text = "TideKit 桌面分身",
             Visible = true,
             ContextMenuStrip = BuildTrayMenu()
         };
@@ -626,7 +626,7 @@ internal sealed partial class MainForm : Form
             SetStatus($"环境未就绪：{envResult.ErrorMessage}", AccentRed);
             MessageBox.Show(
                 $"桌面分身环境初始化失败：\n{envResult.ErrorMessage}\n\n请右键「以管理员身份运行」本程序。",
-                "StarryCoastSuite 桌面分身",
+                "TideKit 桌面分身",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
             return;
@@ -853,7 +853,7 @@ internal sealed partial class MainForm : Form
         }
         else
         {
-            // Mode B: Normal visible cursor inside the box (menus, bag, StarryCoastSuite, desktop)
+            // Mode B: Normal visible cursor inside the box (menus, bag, TideKit, desktop)
             // Disarm 3D raw bridge so absolute clicking is 1:1 accurate, while strictly confining cursor inside the box!
             bool bannerDirty = false;
             if (_rawBridge?.IsActive == true)
@@ -991,7 +991,7 @@ internal sealed partial class MainForm : Form
 
             // Register short-lived official Task Scheduler trigger so Windows
             // launches our elevated --session-agent directly inside the new Child Session.
-            string selfExe = Environment.ProcessPath ?? Path.Combine(_paths.RootDir, "StarryCoastSuite.exe");
+            string selfExe = Environment.ProcessPath ?? Path.Combine(_paths.RootDir, "TideKit.exe");
             SessionAgentBootstrap.RegisterTransientTrigger(selfExe, _paths.RootDir, out _);
 
             rdp.ConnectChildSession(w, h, _muteAudio);
@@ -1000,7 +1000,7 @@ internal sealed partial class MainForm : Form
         {
             _btnConnect.Enabled = true;
             SetStatus($"连接失败：{ex.Message}", AccentRed);
-            MessageBox.Show($"连接桌面分身失败：\n{ex.Message}", "StarryCoastSuite 桌面分身", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show($"连接桌面分身失败：\n{ex.Message}", "TideKit 桌面分身", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -1023,7 +1023,7 @@ internal sealed partial class MainForm : Form
         if (_childSessionId.HasValue)
         {
             uint sid = _childSessionId.Value;
-            string selfExe = Environment.ProcessPath ?? Path.Combine(_paths.RootDir, "StarryCoastSuite.exe");
+            string selfExe = Environment.ProcessPath ?? Path.Combine(_paths.RootDir, "TideKit.exe");
             Task.Run(async () =>
             {
                 bool alive = SessionAgent.TrySendCommand(sid, "PING", out _, 350);
@@ -1060,7 +1060,7 @@ internal sealed partial class MainForm : Form
     {
         _childSessionId = SystemEnvironment.TryGetChildSessionId();
         var (targetW, targetH) = GetSelectedResolution();
-        string selfExe = Environment.ProcessPath ?? Path.Combine(_paths.RootDir, "StarryCoastSuite.exe");
+        string selfExe = Environment.ProcessPath ?? Path.Combine(_paths.RootDir, "TideKit.exe");
 
         // Enforce crisp native resolution @ 100% DPI after Explorer finishes desktop init
         Task.Run(async () =>
@@ -1137,13 +1137,13 @@ internal sealed partial class MainForm : Form
             bool gameOn = gameProcs.Count > 0;
             foreach (var p in gameProcs) p.Dispose();
 
-            // Trigger A1: StarryCoastSuite stopped or finished a fishing session with >= 1 catch
-            CheckAndShowHarvestReport("StarryCoastSuite 钓鱼任务已结束 / 中断", onlyFinishedSessions: true, modal: false);
+            // Trigger A1: TideKit stopped or finished a fishing session with >= 1 catch
+            CheckAndShowHarvestReport("TideKit 钓鱼任务已结束 / 中断", onlyFinishedSessions: true, modal: false);
 
-            // Trigger A2: StarryCoastSuite process inside Child Session just exited after catching fish
+            // Trigger A2: TideKit process inside Child Session just exited after catching fish
             if (_wasTaskRunningInChild && !taskOn)
             {
-                CheckAndShowHarvestReport("StarryCoastSuite 已退出", onlyFinishedSessions: false, modal: false);
+                CheckAndShowHarvestReport("TideKit 已退出", onlyFinishedSessions: false, modal: false);
             }
             _wasTaskRunningInChild = taskOn;
 
@@ -1174,7 +1174,7 @@ internal sealed partial class MainForm : Form
                 {
                     SetStatus($"Session {sid} 等待登录：请点画面「确定」输入本机开机密码", AccentAmber);
                 }
-                _trayIcon.Text = $"StarryCoastSuite 桌面分身 (S{sid}) - 等待登录";
+                _trayIcon.Text = $"TideKit 桌面分身 (S{sid}) - 等待登录";
             }
             else if (!_autoFishRunning)
             {
@@ -1182,7 +1182,7 @@ internal sealed partial class MainForm : Form
                 string appText = $"任务:{(taskOn ? "运行中" : "未启动")} · 游戏:{(gameOn ? "运行中" : "未启动")}";
                 string resTag = _hiddenToTray ? "AFK节能" : $"{w}×{h} @100%";
                 SetStatus($"Session {sid} ({resTag}) · {modeText} · {appText}", _inputLocked ? AccentGreen : AccentBlue);
-                _trayIcon.Text = $"StarryCoastSuite 桌面分身 (S{sid}) - {(gameOn && taskOn ? "后台节能挂机中" : "已连接")}";
+                _trayIcon.Text = $"TideKit 桌面分身 (S{sid}) - {(gameOn && taskOn ? "后台节能挂机中" : "已连接")}";
             }
 
             // Periodic gentle memory trim every 5 minutes while hidden in tray
@@ -1245,7 +1245,7 @@ internal sealed partial class MainForm : Form
         if (report is null || report.TotalCatches <= 0)
         {
             SetStatus("今日（06:00 起）暂无钓鱼与赶海产物记录。", TextMuted);
-            MessageBox.Show("今日（06:00 起）还没有钓鱼与赶海产物记录。", "StarryCoastSuite 钓鱼与赶海产物", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show("今日（06:00 起）还没有钓鱼与赶海产物记录。", "TideKit 钓鱼与赶海产物", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         var dlg = new FishingReportForm(report, _fishingReports.ReportsDir, _appIcon);
@@ -1407,7 +1407,7 @@ internal sealed partial class MainForm : Form
         if (!_childSessionId.HasValue)
         {
             sid = 0;
-            MessageBox.Show("桌面分身尚未连接，请先点击「▶ 连接」。", "StarryCoastSuite 桌面分身", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show("桌面分身尚未连接，请先点击「▶ 连接」。", "TideKit 桌面分身", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return false;
         }
         sid = _childSessionId.Value;
@@ -1522,7 +1522,7 @@ internal sealed partial class MainForm : Form
 
         _trayIcon.ShowBalloonTip(
             2500,
-            "StarryCoastSuite 桌面分身已进入托盘节能挂机",
+            "TideKit 桌面分身已进入托盘节能挂机",
             "任务在分身内继续运行。双击托盘图标或按 Ctrl+Alt+M 恢复。",
             ToolTipIcon.Info);
     }
@@ -1750,7 +1750,7 @@ internal sealed partial class MainForm : Form
                 WindowState = FormWindowState.Minimized;
                 NativeMethods.SetTaskbarVisibility(Handle, false);
                 _hiddenToTray = true;
-                _trayIcon.Text = $"StarryCoastSuite 桌面分身 (S{sid.Value}) - 待机中（保留虚拟屏）";
+                _trayIcon.Text = $"TideKit 桌面分身 (S{sid.Value}) - 待机中（保留虚拟屏）";
                 _trayIcon.ShowBalloonTip(
                     3000,
                     "任务已停止，分身待机中",
@@ -1867,7 +1867,7 @@ internal sealed partial class MainForm : Form
                 "• 点「否(N)」：停止任务、关闭分身内的游戏并最小化到托盘（保留虚拟屏，若有产物会弹出汇总）\n" +
                 "• 点「取消」：留在当前窗口\n\n" +
                 "提示：如需彻底注销分身并退出程序，请在主桌面未开其他游戏时点「🛑 注销」或右键托盘选择彻底注销。",
-                "关闭 StarryCoastSuite 桌面分身",
+                "关闭 TideKit 桌面分身",
                 MessageBoxButtons.YesNoCancel,
                 MessageBoxIcon.Question);
 
@@ -2058,7 +2058,7 @@ internal sealed partial class MainForm : Form
             bool retriedReconnect = false;
             DateTime? explorerSeenUtc = null;
             DateTime step1StartUtc = DateTime.UtcNow;
-            string selfExe = Environment.ProcessPath ?? Path.Combine(_paths.RootDir, "StarryCoastSuite.exe");
+            string selfExe = Environment.ProcessPath ?? Path.Combine(_paths.RootDir, "TideKit.exe");
             var connectDeadline = DateTime.UtcNow.AddSeconds(45);
             while (DateTime.UtcNow < connectDeadline)
             {

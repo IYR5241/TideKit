@@ -9,7 +9,7 @@ using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 
-namespace StarryCoastSuite;
+namespace TideKit;
 
 internal sealed record AgentLaunchRequest(
     string ExePath,
@@ -35,7 +35,7 @@ internal static class SessionAgent
     private static string _autoEnterDetail = "";
     private static Process? _autoEnterProc;
 
-    public static string GetPipeName(uint sessionId) => $"StarryCoastSuiteClone_Agent_S{sessionId}";
+    public static string GetPipeName(uint sessionId) => $"TideKitClone_Agent_S{sessionId}";
 
     public static int Run(string[] args)
     {
@@ -46,7 +46,7 @@ internal static class SessionAgent
         if (!isRemote)
             return 0;
 
-        using var singleInstance = new Mutex(true, $@"Local\StarryCoastSuiteClone_Agent_Mutex_S{mySessionId}", out bool createdNew);
+        using var singleInstance = new Mutex(true, $@"Local\TideKitClone_Agent_Mutex_S{mySessionId}", out bool createdNew);
         if (!createdNew)
             return 0;
 
@@ -563,7 +563,7 @@ internal static class SessionAgent
                 StandardErrorEncoding = Encoding.UTF8
             };
 
-            psi.Environment["STARRY_CHILD_SESSION"] = "1";
+            psi.Environment["TIDEKIT_CHILD_SESSION"] = "1";
             var proc = Process.Start(psi);
             if (proc is null)
                 return "ERR|启动自动进游戏脚本失败";

@@ -6,7 +6,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = "config/suite_config.example.json"
-SUITE = "StarryCoastSuite"
+SUITE = "TideKit"
 EXCLUDED = {"bin", "obj", "publish", "debug", "logs", "cache", "on_error",
             "__pycache__", ".pytest_cache", ".git", "dist", "fishing_stats"}
 SOURCES = ("agent/**/*.py", "desktop_clone/*.cs", "desktop_clone/*.csproj",
@@ -15,7 +15,7 @@ SOURCES = ("agent/**/*.py", "desktop_clone/*.cs", "desktop_clone/*.csproj",
            "licenses/*.md", "licenses/*.txt", "docs/*.md")
 REQUIRED = (
     "LICENSE", "README.md", "README.en.md", "CONTRIBUTING.md", "THIRD_PARTY_NOTICES.md",
-    "StarryCoastSuite.exe", "tests/requirements.txt", ".github/workflows/ci.yml",
+    "TideKit.exe", "tests/requirements.txt", ".github/workflows/ci.yml",
     "一键后台钓海鱼.bat", "一键后台钓河鱼.bat", "一键后台赶海.bat", "查看今日产物日报.bat",
     "config/coastal_env_profiles.json", "config/river_env_profiles.json", TEMPLATE,
     "agent/standalone_runner.py", "desktop_clone/auto_enter_game.py", "scripts/assets.json",

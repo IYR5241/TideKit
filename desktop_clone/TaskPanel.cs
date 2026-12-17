@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace StarryCoastSuite;
+namespace TideKit;
 
 internal sealed partial class MainForm
 {

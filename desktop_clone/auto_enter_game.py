@@ -5,7 +5,7 @@ Handles the full daily first-login flow from title screen into the unblocked 3D 
 2. Hot-update / confirmation / reconnect dialogs (never clicks login/password/SMS/purchase/quit).
 3. Daily first-login summary cutscene & dialogue (`每日小结`剧情):
    - Detects top-right `[Esc] 跳过 ⏭` / OCR `跳过` (and skip confirmation dialogs).
-   - Uses StarryCoastSuite's own `DialogueDetector` (`bubble_quote.png`, `continue_cream.png`,
+   - Uses TideKit's own `DialogueDetector` (`bubble_quote.png`, `continue_cream.png`,
      `continue_gold.png`, `continue_dots.png`, dialogue choice pills) + OCR to advance dialogue
      continuously even during animated scenes.
 4. Monthly Pass / Season Pass daily claim screens (`月卡` / `季卡` / `每日福利` / `获得物品`):
@@ -278,7 +278,7 @@ class ActionDecision:
 
 
 class LocalPaddleOcr:
-    """Zero-dependency local PaddleOCR via StarryCoastSuite's bundled `onnxruntime_maa.dll`."""
+    """Zero-dependency local PaddleOCR via TideKit's bundled `onnxruntime_maa.dll`."""
 
     def __init__(self, ocr_dir: Path) -> None:
         self._det = None

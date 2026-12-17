@@ -1,4 +1,4 @@
-<h1 align="center">StarryCoastSuite</h1>
+<h1 align="center">TideKit</h1>
 
 <p align="center">A Windows Child Session host and computer vision toolkit for coastal fishing, river fishing and beachcombing in Petit Planet.</p>
 
@@ -55,7 +55,7 @@ The simulator renders 84 frames in memory, 28 per module. Add `--details` to ins
 
 ```powershell
 .\python\python.exe -B -X utf8 agent/standalone_runner.py --self-check
-.\StarryCoastSuite.exe
+.\TideKit.exe
 ```
 
 3. The host requires administrator privileges, Remote Desktop Services and Windows support for Child Sessions. Startup enables child sessions, sets rendering and GPU policies, and may create a temporary scheduled task. Graphics backups remain local. Automatic Restart Sign-On settings are preserved by default. The optional `--disable-arso` flag changes machine and user policy persistently.
@@ -136,18 +136,18 @@ From a second terminal in the same directory, create the printed file with `New-
 
 The game day starts at 06:00 UTC+8. A session crossing that boundary belongs to its starting day. The shared ledger lives in `config/fishing_stats/` and text reports in `钓鱼产物记录/`. Reports use first-tier prices, list unpriced items separately and exclude duplicate beach detail records. Logs, caches and diagnostics can contain local data. Keep them private.
 
-Run `.\StarryCoastSuite.exe --morning-guardian` for the tray scheduler. Subcommands include `--scheduled-run` and `--dry-run-battery 8`. Wake timers depend on hardware and power policy. If AC power stays unavailable, the default is to skip the task. Adding `--shutdown-on-battery` forces shutdown at the end of the countdown and may discard unsaved work. Building or extracting the bundle does not schedule morning runs.
+Run `.\TideKit.exe --morning-guardian` for the tray scheduler. Subcommands include `--scheduled-run` and `--dry-run-battery 8`. Wake timers depend on hardware and power policy. If AC power stays unavailable, the default is to skip the task. Adding `--shutdown-on-battery` forces shutdown at the end of the countdown and may discard unsaved work. Building or extracting the bundle does not schedule morning runs.
 
 ## Build and package
 
 Use the .NET 10 SDK on Windows x64. The first two commands work from a source checkout. Smoke tests and packaging require the complete runtime and weights.
 
 ```powershell
-dotnet build desktop_clone/StarryCoastSuite.csproj -c Release -warnaserror
+dotnet build desktop_clone/TideKit.csproj -c Release -warnaserror
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/smoke.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/package_portable.ps1 -Rebuild
-Get-FileHash dist/StarryCoastSuite-win-x64.zip -Algorithm SHA256
+Get-FileHash dist/TideKit-win-x64.zip -Algorithm SHA256
 ```
 
 `build.ps1` publishes a self-contained executable to the root. Smoke tests cover configuration recovery, the RawMouse codec, an isolated pipe, a synthetic report, Python tests, simulation and full self-check. Packaging verifies model SHA-256 digests, creates the bundled configuration from the template and checks ZIP CRCs before replacing the destination. GitHub Actions covers source builds and offline tests.

@@ -1,1 +1,1 @@
-"""StarryCoastSuite custom recognition modules."""
+"""TideKit custom recognition modules."""

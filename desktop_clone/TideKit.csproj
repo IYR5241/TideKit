@@ -6,8 +6,8 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>StarryCoastSuite</AssemblyName>
-    <RootNamespace>StarryCoastSuite</RootNamespace>
+    <AssemblyName>TideKit</AssemblyName>
+    <RootNamespace>TideKit</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>

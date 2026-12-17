@@ -2,7 +2,7 @@
 
 [返回首页](../README.md) · [标定指南](ENV_CALIBRATION_GUIDE.md) · [贡献指南](../CONTRIBUTING.md)
 
-StarryCoastSuite 将桌面交互、会话内进程管理和视觉决策分开。运行一次任务时，主桌面有一个 WinForms Host，分身内有一个 SessionAgent 和一个 Python Runner。MaaFramework、动作回调、识别器和推理会话位于同一个 Runner 进程内。更换任务会启动新的 Runner，任务之间不复用光照投票或自适应追踪器。
+TideKit 将桌面交互、会话内进程管理和视觉决策分开。运行一次任务时，主桌面有一个 WinForms Host，分身内有一个 SessionAgent 和一个 Python Runner。MaaFramework、动作回调、识别器和推理会话位于同一个 Runner 进程内。更换任务会启动新的 Runner，任务之间不复用光照投票或自适应追踪器。
 
 ## 1. 从面板到任务进程
 

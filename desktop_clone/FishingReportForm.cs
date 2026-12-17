@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Drawing;
 
-namespace StarryCoastSuite;
+namespace TideKit;
 
 internal sealed class FishingReportForm : Form
 {

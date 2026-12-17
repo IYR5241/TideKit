@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 
-namespace StarryCoastSuite;
+namespace TideKit;
 
 // SessionAgent serializes commands. The process handle is the sole authority for force stop.
 internal sealed class RunnerProcess
@@ -39,7 +39,7 @@ internal sealed class RunnerProcess
                 RedirectStandardOutput = true, RedirectStandardError = true,
                 StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
             };
-            info.Environment["STARRY_CHILD_SESSION"] = "1";
+            info.Environment["TIDEKIT_CHILD_SESSION"] = "1";
             foreach (var arg in new[] { "-B", "-X", "utf8", "-u", "agent/standalone_runner.py", "--task", task,
                          "--config", "config/suite_config.json", "--status-file", status, "--stop-file", _stop })
                 info.ArgumentList.Add(arg);

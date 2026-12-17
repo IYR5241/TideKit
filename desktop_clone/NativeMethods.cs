@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace StarryCoastSuite;
+namespace TideKit;
 
 internal static class NativeMethods
 {

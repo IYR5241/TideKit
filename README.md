@@ -1,4 +1,4 @@
-<h1 align="center">StarryCoastSuite</h1>
+<h1 align="center">TideKit</h1>
 
 <p align="center">《星布谷地》Windows 桌面分身与视觉自动化套件，支持海钓、河钓和赶海。</p>
 
@@ -55,7 +55,7 @@ python -m venv .venv
 
 ```powershell
 .\python\python.exe -B -X utf8 agent/standalone_runner.py --self-check
-.\StarryCoastSuite.exe
+.\TideKit.exe
 ```
 
 3. 桌面分身需要管理员权限、远程桌面服务及支持 Child Session 的系统。启动会启用子会话、配置最小化持续渲染和 GPU 策略，必要时创建临时计划任务。图形设置备份留在本地。默认保留重启自动预登录策略，显式指定 `--disable-arso` 会持久更改本机和用户策略。
@@ -136,18 +136,18 @@ Write-Output "cache/$id.flag"
 
 日报以 UTC+8 每日 06:00 为界，跨日任务归到启动时的游戏日。`config/fishing_stats/` 保存共享账本，`钓鱼产物记录/` 保存文本日报。按物价表首档估值，未知物品单列，赶海分项不重复计入。日志、缓存与诊断可能包含现场信息，请勿公开。
 
-使用 `.\StarryCoastSuite.exe --morning-guardian` 启动托盘守护。支持 `--scheduled-run` 和 `--dry-run-battery 8` 子参数。唤醒取决于硬件和电源策略，无外接电源超时默认跳过。显式添加 `--shutdown-on-battery` 会在倒计时结束后强制关机，可能丢失未保存的工作。构建和解压均不会注册早起计划。
+使用 `.\TideKit.exe --morning-guardian` 启动托盘守护。支持 `--scheduled-run` 和 `--dry-run-battery 8` 子参数。唤醒取决于硬件和电源策略，无外接电源超时默认跳过。显式添加 `--shutdown-on-battery` 会在倒计时结束后强制关机，可能丢失未保存的工作。构建和解压均不会注册早起计划。
 
 ## 构建与便携打包
 
 Windows x64 上使用 .NET 10 SDK。前两条命令可在纯源码检出中执行，冒烟与打包需要完整运行时和权重。
 
 ```powershell
-dotnet build desktop_clone/StarryCoastSuite.csproj -c Release -warnaserror
+dotnet build desktop_clone/TideKit.csproj -c Release -warnaserror
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/smoke.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/package_portable.ps1 -Rebuild
-Get-FileHash dist/StarryCoastSuite-win-x64.zip -Algorithm SHA256
+Get-FileHash dist/TideKit-win-x64.zip -Algorithm SHA256
 ```
 
 `build.ps1` 发布自包含单文件至根目录。冒烟覆盖配置恢复、RawMouse 编解码、隔离管道、合成日报、Python 测试、仿真与完整自检。打包按清单核对权重 SHA-256，使用模板生成包内配置，检查 ZIP 的 CRC 后替换目标。GitHub Actions 仅执行源码构建与离线测试。

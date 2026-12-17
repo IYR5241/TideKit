@@ -1,1 +1,1 @@
-"""StarryCoastSuite custom action modules."""
+"""TideKit custom action modules."""

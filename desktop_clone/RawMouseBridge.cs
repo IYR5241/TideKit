@@ -3,7 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 
-namespace StarryCoastSuite;
+namespace TideKit;
 
 /// <summary>
 /// High-frequency (1000Hz) 1:1 raw hardware mouse bridge from Host (Session 1) to Child Session (Session 2).

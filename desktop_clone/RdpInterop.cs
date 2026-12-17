@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace StarryCoastSuite;
+namespace TideKit;
 
 [ComImport]
 [Guid("302D8188-0052-4807-806A-362B628F9AC5")]
