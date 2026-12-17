@@ -13,10 +13,10 @@ internal sealed partial class MainForm
     private readonly CheckBox _record = new() { Text = "记录产物", AutoSize = true };
     private readonly CheckBox _claim = new() { Text = "自动领足迹", AutoSize = true };
     private readonly CheckBox _close = new() { Text = "完成关游戏", AutoSize = true };
-    private readonly Label _taskLog = new() { AutoEllipsis = true, Dock = DockStyle.Top, Height = 24,
+    private readonly Label _taskLog = new() { AutoEllipsis = true, Dock = DockStyle.Top, Height = 22,
         Padding = new Padding(10, 2, 10, 0), Text = "任务待命", BackColor = ToolbarBg };
-    private readonly FlowLayoutPanel _taskPanel = new() { Dock = DockStyle.Top, Height = 50, AutoScroll = true,
-        WrapContents = false, Padding = new Padding(6, 4, 6, 0), BackColor = ToolbarBg };
+    private readonly FlowLayoutPanel _taskPanel = new() { Dock = DockStyle.Top, Height = 38, AutoScroll = true,
+        WrapContents = false, Padding = new Padding(6, 3, 6, 0), BackColor = ToolbarBg };
     private bool _loading;
     private string ConfigPath => Path.Combine(_paths.RootDir, "config", "suite_config.json");
     private static readonly string[] Qualities = ["all", "gold_priority", "gold_only"];

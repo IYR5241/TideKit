@@ -190,20 +190,28 @@ def connect(status, stopped, profile):
     for method in CAPTURE:
         if stopped():
             return None
-        try:
-            controller = Win32Controller(matches[0].hwnd, getattr(Cap, method), Input.Seize, Input.Seize)
-            if not controller.set_screenshot_target_short_side(720):
-                raise RuntimeError("无法设置截图短边")
-            if not controller.post_connection().wait().succeeded:
-                raise RuntimeError("连接失败")
-            frame = controller.post_screencap().wait().get()
-            if frame is None or not frame.size or not frame.any():
-                raise RuntimeError("空白截图")
-            require_game_frame(frame, DisplayProfile(profile))
-            status.emit("connected", method)
-            return controller
-        except Exception as error:
-            status.emit("connecting", f"{method} {error}")
+        last_error = None
+        attempts = 3 if method == "FramePool" else 2
+        for attempt in range(attempts):
+            if stopped():
+                return None
+            try:
+                controller = Win32Controller(matches[0].hwnd, getattr(Cap, method), Input.Seize, Input.Seize)
+                if not controller.set_screenshot_target_short_side(720):
+                    raise RuntimeError("无法设置截图短边")
+                if not controller.post_connection().wait().succeeded:
+                    raise RuntimeError("连接失败")
+                frame = controller.post_screencap().wait().get()
+                if frame is None or not frame.size or not frame.any():
+                    raise RuntimeError("空白截图")
+                require_game_frame(frame, DisplayProfile(profile))
+                status.emit("connected", method)
+                return controller
+            except Exception as error:
+                last_error = error
+                if attempt + 1 < attempts:
+                    Event().wait(0.5)
+        status.emit("connecting", f"{method} {last_error}")
     raise RuntimeError("所有截图方法均失败")
 
 

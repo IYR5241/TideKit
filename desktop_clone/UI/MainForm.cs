@@ -114,8 +114,8 @@ internal sealed partial class MainForm : Form
 
         Text = "TideKit 桌面分身 · 星布谷地后台自动钓鱼";
         StartPosition = FormStartPosition.CenterScreen;
-        // 1280x720 logical RDP area + 72px chrome = exact 1:1 1920x1080 physical pixels on 150% 2K laptops
-        ClientSize = new Size(1280, 866);
+        // 1280x720 logical RDP area + 130px chrome (46 toolbar + 38 taskPanel + 22 taskLog + 24 statusBar)
+        ClientSize = new Size(1280, 850);
         MinimumSize = new Size(480, 320);
         BackColor = BgDark;
         ForeColor = TextPrimary;
@@ -128,9 +128,9 @@ internal sealed partial class MainForm : Form
         _toolbar = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 58,
+            Height = 46,
             BackColor = ToolbarBg,
-            Padding = new Padding(8, 7, 8, 7)
+            Padding = new Padding(8, 7, 8, 6)
         };
 
         var flow = new FlowLayoutPanel
@@ -167,6 +167,15 @@ internal sealed partial class MainForm : Form
                 var (rw, rh) = GetSelectedResolution();
                 _rdpClient.UpdateSessionDisplaySize((uint)rw, (uint)rh);
                 SetStatus($"已实时切换分身分辨率为 {rw}×{rh}（100% DPI 清晰模式）", AccentGreen);
+                if (_childSessionId.HasValue)
+                {
+                    uint curSid = _childSessionId.Value;
+                    _ = Task.Run(async () =>
+                    {
+                        await Task.Delay(700);
+                        SessionAgent.TrySendCommand(curSid, $"NORMALIZE_GAME_WINDOW|{rw}|{rh}", out _, 1500);
+                    });
+                }
             }
         };
         _toolTip.SetToolTip(_resCombo, "桌面分身内部显示分辨率（16:9，100% DPI 清晰模式，连接后可直接实时切换）");
@@ -276,7 +285,7 @@ internal sealed partial class MainForm : Form
         _statusBar = new Panel
         {
             Dock = DockStyle.Bottom,
-            Height = 26,
+            Height = 24,
             BackColor = ToolbarBg,
             Padding = new Padding(10, 0, 10, 0)
         };
@@ -1302,9 +1311,9 @@ internal sealed partial class MainForm : Form
             if (!_autoFishRunning) SetStatus(profRes.Message, AccentGreen);
         }
 
-        string args = $"-screen-width {width} -screen-height {height} -screen-fullscreen 0";
+        string args = $"-popupwindow -screen-width {width} -screen-height {height} -screen-fullscreen 0";
         string workDir = Path.GetDirectoryName(_paths.PetitPlanetExe) ?? _paths.RootDir;
-        LaunchProgramInChild(sid, _paths.PetitPlanetExe, args, workDir, elevate: true, null, $"星布谷地 ({width}×{height})");
+        LaunchProgramInChild(sid, _paths.PetitPlanetExe, args, workDir, elevate: true, null, $"星布谷地 ({width}×{height} 无边框满屏)");
         return true;
     }
 
@@ -2128,10 +2137,35 @@ internal sealed partial class MainForm : Form
 
             // Give fresh Child Session Explorer a brief moment to settle
             await Task.Delay(1200, ct);
-            if (!SessionAgent.TrySendCommand(sid, "TASK_STATE", out var state, 1400) || state != "OK|IDLE")
+            if (!SessionAgent.TrySendCommand(sid, "TASK_STATE", out var state, 1400))
             {
-                _taskLog.Text = "代理忙或已有任务在运行，请先安全停止";
+                _taskLog.Text = "无法查询分身代理任务状态，请重试";
                 return;
+            }
+            if (state != "OK|IDLE")
+            {
+                LogAutoFish($"[Switch] 检测到已有任务在运行（{state}），先安全停止旧任务并等待统计刷盘。");
+                SetAutoFishStage($"一键{modeLabel} [1/5]：正在安全停止上一个任务...");
+                await Task.Run(() => SessionAgent.TrySendCommand(sid, "STOP_TASK", out _, 3200), ct);
+                var stopDeadline = DateTime.UtcNow.AddSeconds(12);
+                bool becameIdle = false;
+                while (DateTime.UtcNow < stopDeadline)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if (await Task.Run(() => SessionAgent.TrySendCommand(sid, "TASK_STATE", out var curState, 1200) && curState == "OK|IDLE", ct))
+                    {
+                        becameIdle = true;
+                        break;
+                    }
+                    await Task.Delay(400, ct);
+                }
+                if (!becameIdle)
+                {
+                    LogAutoFish("[Switch] 等待上一个任务安全停止超时，已取消切换。");
+                    _taskLog.Text = "上一个任务尚未停止，请点安全停止或强停后再切换";
+                    SetStatus($"一键{modeLabel}暂停：上一个任务未能在 12 秒内停止。", AccentAmber);
+                    return;
+                }
             }
             bool gameRunningNow = SystemEnvironment.HasAnyProcessInSession(sid, "PetitPlanet");
             uint hostSid = SystemEnvironment.GetCurrentSessionId();
@@ -2154,7 +2188,25 @@ internal sealed partial class MainForm : Form
                     MessageBoxIcon.Warning);
                 return;
             }
-            SetAutoFishStage($"一键{modeLabel} [2/5] 正在检查游戏窗口");
+            SetAutoFishStage($"一键{modeLabel} [2/5] 正在检查分身分辨率与游戏窗口");
+            int targetW = 1280, targetH = 720;
+            if (_profileManager.QualityMode != ChildGraphicsQualityMode.KeepMain)
+            {
+                // Always enforce 1280x720 virtual display in Low/Middle power-saving mode,
+                // even when re-attaching to an already-running game window.
+                if (_resCombo.SelectedIndex != 3)
+                    _resCombo.SelectedIndex = 3;
+                if (_rdpClient?.IsConnected == true)
+                {
+                    _rdpClient.UpdateSessionDisplaySize(1280, 720);
+                    LogAutoFish("[Display] 已确保分身显示分辨率为 1280×720（点对点无边框满屏，省显卡）。");
+                    await Task.Delay(1200, ct);
+                }
+            }
+            else
+            {
+                (targetW, targetH) = GetSelectedResolution();
+            }
             if (!gameRunningNow)
             {
                 if (string.IsNullOrWhiteSpace(_paths.PetitPlanetExe) || !File.Exists(_paths.PetitPlanetExe))
@@ -2162,21 +2214,7 @@ internal sealed partial class MainForm : Form
                     SetStatus($"一键{modeLabel}中断：未在注册表找到 PetitPlanet.exe 路径。", AccentRed);
                     return;
                 }
-                if (_profileManager.QualityMode != ChildGraphicsQualityMode.KeepMain)
-                {
-                    // Switch Child Session virtual RDP monitor to 1280x720 BEFORE launching PetitPlanet.exe
-                    // so Unity Screen.resolutions exposes 1280x720 natively (lowest supported 16:9 resolution,
-                    // cutting GPU pixel count by 56% vs 1920x1080 with exact 1:1 720p capture).
-                    if (_resCombo.SelectedIndex != 3)
-                        _resCombo.SelectedIndex = 3;
-                    if (_rdpClient?.IsConnected == true)
-                    {
-                        _rdpClient.UpdateSessionDisplaySize(1280, 720);
-                        LogAutoFish("[Display] 已将分身显示分辨率切换为 1280×720（最低兼容分辨率，点对点省显卡）。");
-                        await Task.Delay(1200, ct);
-                    }
-                }
-                if (!LaunchPetitPlanetInChild(1280, 720, interactive: false))
+                if (!LaunchPetitPlanetInChild(targetW, targetH, interactive: false))
                 {
                     return;
                 }
@@ -2202,6 +2240,12 @@ internal sealed partial class MainForm : Form
                 return;
             }
             await Task.Run(() => SessionAgent.TrySendCommand(sid, "FOCUS_GAME", out _, 1200), ct);
+            string normResp = "";
+            if (await Task.Run(() => SessionAgent.TrySendCommand(sid, $"NORMALIZE_GAME_WINDOW|{targetW}|{targetH}", out normResp, 2000), ct))
+            {
+                LogAutoFish($"[Display] 游戏窗口满屏规范化（目标 {targetW}×{targetH}）：{normResp}");
+                await Task.Delay(500, ct);
+            }
             if (!(bool)ReadOptions()["start_game"]!)
             {
                 LogAutoFish("[3/5] 启动分身内自动进游戏助手（支持每日小结剧情、月卡/季卡领取与赛季引导，超时 210s）。");

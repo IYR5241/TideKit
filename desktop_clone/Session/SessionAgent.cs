@@ -211,6 +211,14 @@ internal static class SessionAgent
             return "OK|0|0";
         }
 
+        if (line.StartsWith("NORMALIZE_GAME_WINDOW", StringComparison.Ordinal))
+        {
+            var parts = line.Split('|');
+            int targetW = parts.Length >= 2 && int.TryParse(parts[1], out int pw) && pw >= 640 ? pw : 1280;
+            int targetH = parts.Length >= 3 && int.TryParse(parts[2], out int ph) && ph >= 360 ? ph : 720;
+            return NormalizeGameWindow(targetW, targetH);
+        }
+
         if (line is "AFK_OPTIMIZE" or "AFK_TRIM_MEM")
         {
             using var self = Process.GetCurrentProcess();
@@ -644,6 +652,54 @@ internal static class SessionAgent
         {
             // The reader owns disposal and drains both streams until EOF.
             try { if (!proc.HasExited) proc.Kill(); } catch { }
+        }
+    }
+
+    private static string NormalizeGameWindow(int targetW, int targetH)
+    {
+        var hwnd = FindGameWindow();
+        if (hwnd == IntPtr.Zero) return "ERR|未找到星布谷地游戏窗口";
+        try
+        {
+            if (NativeMethods.IsIconic(hwnd))
+                NativeMethods.ShowWindow(hwnd, NativeMethods.SW_RESTORE);
+
+            long style = NativeMethods.GetWindowLongPtr(hwnd, NativeMethods.GWL_STYLE).ToInt64();
+            long borderMask = NativeMethods.WS_CAPTION | NativeMethods.WS_THICKFRAME |
+                              NativeMethods.WS_MINIMIZEBOX | NativeMethods.WS_MAXIMIZEBOX |
+                              NativeMethods.WS_SYSMENU | NativeMethods.WS_BORDER;
+            long borderlessStyle = style & ~borderMask;
+            if (borderlessStyle != style)
+            {
+                NativeMethods.SetWindowLongPtr(hwnd, NativeMethods.GWL_STYLE, new IntPtr(borderlessStyle));
+            }
+
+            int screenW = NativeMethods.GetSystemMetrics(NativeMethods.SM_CXSCREEN);
+            int screenH = NativeMethods.GetSystemMetrics(NativeMethods.SM_CYSCREEN);
+            int x = screenW > targetW ? (screenW - targetW) / 2 : 0;
+            int y = screenH > targetH ? (screenH - targetH) / 2 : 0;
+
+            NativeMethods.SetWindowPos(
+                hwnd,
+                IntPtr.Zero,
+                x,
+                y,
+                targetW,
+                targetH,
+                NativeMethods.SWP_FRAMECHANGED | NativeMethods.SWP_SHOWWINDOW | NativeMethods.SWP_NOOWNERZORDER);
+            ActivateWindowReliably(hwnd);
+
+            int cw = targetW, ch = targetH;
+            if (NativeMethods.GetClientRect(hwnd, out var crc))
+            {
+                cw = Math.Max(0, crc.Right - crc.Left);
+                ch = Math.Max(0, crc.Bottom - crc.Top);
+            }
+            return $"OK|{cw}|{ch}|{screenW}|{screenH}";
+        }
+        catch (Exception ex)
+        {
+            return "ERR|" + ex.Message;
         }
     }
 

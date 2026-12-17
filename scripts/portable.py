@@ -10,7 +10,7 @@ SUITE = "TideKit"
 EXCLUDED = {"bin", "obj", "publish", "debug", "logs", "cache", "on_error",
             "__pycache__", ".pytest_cache", ".git", "dist", "fishing_stats"}
 SOURCES = ("tidekit/**/*.py", "desktop_clone/**/*.cs", "desktop_clone/*.csproj",
-           "desktop_clone/*.manifest", "desktop_clone/auto_enter_game.py",
+           "desktop_clone/*.manifest", "desktop_clone/*.ico", "desktop_clone/auto_enter_game.py",
            "tools/env_sim/*.py", "scripts/*.ps1", "scripts/*.py", "tests/*.py",
            "licenses/*.md", "licenses/*.txt", "docs/*.md")
 REQUIRED = (

@@ -9,6 +9,7 @@
     <AssemblyName>TideKit</AssemblyName>
     <RootNamespace>TideKit</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
     <PlatformTarget>x64</PlatformTarget>
