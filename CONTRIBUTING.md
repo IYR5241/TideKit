@@ -15,11 +15,14 @@
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m compileall -q agent tools tests scripts desktop_clone/auto_enter_game.py
-.\.venv\Scripts\python.exe -S tests/test_suite.py
-.\.venv\Scripts\python.exe agent/standalone_runner.py --list-tasks
+.\.venv\Scripts\python.exe -m compileall -q tidekit tools tests scripts desktop_clone/auto_enter_game.py
+.\.venv\Scripts\python.exe -S tests/test_runner_and_cli.py
+.\.venv\Scripts\python.exe -S tests/test_options_schema.py
+.\.venv\Scripts\python.exe -S tests/test_env_profiles.py
+.\.venv\Scripts\python.exe -S tests/test_harvest_ledger.py
+.\.venv\Scripts\python.exe tidekit/runner.py --list-tasks
 .\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r tests/requirements.txt
-.\.venv\Scripts\python.exe tests/test_optics.py
+.\.venv\Scripts\python.exe tests/test_optics_sim.py
 .\.venv\Scripts\python.exe tools/env_sim/simulate.py
 ```
 
@@ -34,8 +37,8 @@ dotnet build desktop_clone/TideKit.csproj -c Release -warnaserror
 ## 代码边界
 
 - `desktop_clone/` 负责窗口、分身、进程句柄和显示。新任务需同步更新代理白名单、面板标签和 Runner 入口。停止命令必须绑定当前任务或请求，避免按进程名批量终止。
-- `agent/suite_options.py` 对照模板校验整个配置。新增字段时同步检查默认值、类型、上下限、资源节点覆盖和读取端。配置格式不兼容时需说明迁移方式。
-- `agent/action/` 组织任务流程。识别函数优先接受内存帧和显式参数。将帧内测量、跨帧投票和实际输入分开。退出路径负责释放输入并完成统计。
+- `tidekit/options.py` 对照模板校验整个配置。新增字段时同步检查默认值、类型、上下限、资源节点覆盖和读取端。配置格式不兼容时需说明迁移方式。
+- `tidekit/{coastal,river,beach}/action.py` 组织任务流程。识别函数优先接受内存帧和显式参数。将帧内测量、跨帧投票和实际输入分开。退出路径负责释放输入并完成统计。
 - 环境配置按任务读取。单桶调优请保留其他桶与公共基线，记录所用种子、预期变化及可能的副作用。参阅[标定说明](docs/ENV_CALIBRATION_GUIDE.md)与[系统架构](docs/ARCHITECTURE.md)。
 - 回归测试把状态文件、合成账本及取消标志写入独立临时目录。涉及新资源时同步更新清单、加载检查、出处和许可。
 
@@ -44,7 +47,7 @@ dotnet build desktop_clone/TideKit.csproj -c Release -warnaserror
 仅在本地依赖齐备时执行。下面的命令不启动游戏。冒烟会重新发布根目录程序并检查配置恢复、RawMouse、命名管道、合成日报、Python 回归、仿真和 Tasker 回调。
 
 ```powershell
-.\python\python.exe -B -X utf8 agent/standalone_runner.py --self-check --config config/suite_config.example.json
+.\python\python.exe -B -X utf8 tidekit/runner.py --self-check --config config/suite_config.example.json
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/smoke.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/package_portable.ps1 -Rebuild
 ```

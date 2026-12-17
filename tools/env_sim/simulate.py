@@ -8,11 +8,11 @@ from pathlib import Path
 import sys
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parents[1] / "agent")]
+sys.path[:0] = [str(HERE), str(HERE.parents[1])]
 
 from calibration import parse_samples, trained
 from classifier import classify, features, target
-from env_optical_features import extract_optical_features, weather_particle_evidence
+from tidekit.vision.env_optical_features import extract_optical_features, weather_particle_evidence
 from optics import Optics, WEATHER, default_state
 from scenes import MODULES, render
 

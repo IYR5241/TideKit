@@ -38,11 +38,14 @@ Run these PowerShell commands from the repository root with 64-bit Python 3.12. 
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m compileall -q agent tools tests scripts desktop_clone/auto_enter_game.py
-.\.venv\Scripts\python.exe -S tests/test_suite.py
-.\.venv\Scripts\python.exe agent/standalone_runner.py --list-tasks
+.\.venv\Scripts\python.exe -m compileall -q tidekit tools tests scripts desktop_clone/auto_enter_game.py
+.\.venv\Scripts\python.exe -S tests/test_runner_and_cli.py
+.\.venv\Scripts\python.exe -S tests/test_options_schema.py
+.\.venv\Scripts\python.exe -S tests/test_env_profiles.py
+.\.venv\Scripts\python.exe -S tests/test_harvest_ledger.py
+.\.venv\Scripts\python.exe tidekit/runner.py --list-tasks
 .\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r tests/requirements.txt
-.\.venv\Scripts\python.exe tests/test_optics.py
+.\.venv\Scripts\python.exe tests/test_optics_sim.py
 .\.venv\Scripts\python.exe tools/env_sim/simulate.py
 ```
 
@@ -54,7 +57,7 @@ The simulator renders 84 frames in memory, 28 per module. Add `--details` to ins
 2. Run the self-check first. Wait for the final JSON event to report `state` equal to `ok` before launching the host. The check loads models, templates, maps, the pier atlas and profiles. It exercises Tasker callbacks with synthetic frames, without enumerating game windows or sending input.
 
 ```powershell
-.\python\python.exe -B -X utf8 agent/standalone_runner.py --self-check
+.\python\python.exe -B -X utf8 tidekit/runner.py --self-check
 .\TideKit.exe
 ```
 
@@ -93,7 +96,7 @@ The host sends a task name and request ID over a named pipe. The child agent own
 | Directory | Contents |
 | --- | --- |
 | `desktop_clone/` | .NET 10 WinForms, RDP, RawMouse, session agent, reports and scheduler |
-| `agent/` | Runner, validated options, task actions, vision, navigation and statistics |
+| `tidekit/` | Layered Python engine: `core/`, `vision/`, `navigation/`, `coastal/`, `river/`, `beach/`, `tasks/`, and `runner.py` |
 | `config/` | Configuration template, coastal and river profiles |
 | `resource/` | Pipelines, templates, maps, pier atlas, prices, beach profiles and model metadata |
 | `tools/env_sim/` | Synthetic scenes, optical model, diagnostic classifier and RGB fitting |
@@ -128,7 +131,7 @@ The CLI attaches to exactly one matching window in the **current session** and u
 ```powershell
 $id = [guid]::NewGuid().ToString("N")
 Write-Output "cache/$id.flag"
-.\python\python.exe -B -X utf8 -u agent/standalone_runner.py --task fishing_river `
+.\python\python.exe -B -X utf8 -u tidekit/runner.py --task fishing_river `
   --config config/suite_config.json --status-file "cache/$id.json" --stop-file "cache/$id.flag"
 ```
 

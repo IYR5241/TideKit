@@ -9,7 +9,7 @@ TEMPLATE = "config/suite_config.example.json"
 SUITE = "TideKit"
 EXCLUDED = {"bin", "obj", "publish", "debug", "logs", "cache", "on_error",
             "__pycache__", ".pytest_cache", ".git", "dist", "fishing_stats"}
-SOURCES = ("agent/**/*.py", "desktop_clone/*.cs", "desktop_clone/*.csproj",
+SOURCES = ("tidekit/**/*.py", "desktop_clone/**/*.cs", "desktop_clone/*.csproj",
            "desktop_clone/*.manifest", "desktop_clone/auto_enter_game.py",
            "tools/env_sim/*.py", "scripts/*.ps1", "scripts/*.py", "tests/*.py",
            "licenses/*.md", "licenses/*.txt", "docs/*.md")
@@ -18,7 +18,7 @@ REQUIRED = (
     "TideKit.exe", "tests/requirements.txt", ".github/workflows/ci.yml",
     "一键后台钓海鱼.bat", "一键后台钓河鱼.bat", "一键后台赶海.bat", "查看今日产物日报.bat",
     "config/coastal_env_profiles.json", "config/river_env_profiles.json", TEMPLATE,
-    "agent/standalone_runner.py", "desktop_clone/auto_enter_game.py", "scripts/assets.json",
+    "tidekit/runner.py", "desktop_clone/auto_enter_game.py", "scripts/assets.json",
     "python/python.exe", "maafw/MaaFramework.dll",
 )
 

@@ -34,9 +34,13 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - run: python -m compileall -q agent tools tests scripts desktop_clone/auto_enter_game.py
+      - run: python -m compileall -q tidekit tools tests scripts desktop_clone/auto_enter_game.py
       - name: Run standard-library tests before installing imaging dependencies
-        run: python -S tests/test_suite.py
+        run: |
+          python -S tests/test_runner_and_cli.py
+          python -S tests/test_options_schema.py
+          python -S tests/test_env_profiles.py
+          python -S tests/test_harvest_ledger.py
       - run: 'python -m pip install --only-binary=:all: -r tests/requirements.txt'
-      - run: python tests/test_optics.py
+      - run: python tests/test_optics_sim.py
       - run: python tools/env_sim/simulate.py

@@ -1,0 +1,693 @@
+"""Shared ultra-fast (<0.2ms, zero-OCR) hunger & quick-eat food detector for 《星布谷地》.
+
+At the 1280x720 reference size the food HUD sits in the lower right. Its position
+and scale vary with the equipped tool, the planting HUD, and the display aspect
+ratio. Find the [Z] keycap first, then check the adjacent gauge and food slot.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+import math
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from tidekit.core.runtime import RESOURCE
+from tidekit.core.task_control import task_time
+
+
+VK_Z = ord("Z")
+VK_ESCAPE = 27
+
+FOOD_Z_ROI = (1072, 588, 42, 34)
+HUNGER_ZERO_ROI = (1006, 560, 38, 32)
+FOOD_SLOT_ROI = (1066, 554, 52, 46)
+_FOOD_KEY_SEARCH_ROI = (1048, 575, 110, 87)
+_FOOD_KEY_SCALE_Y = (0.90, 1.06)
+# Calibrated from real 1280x720 《星布谷地》 low-stamina tool toast screenshot
+# ("没有力气时无法使用工具，试试摇树或烹饪，获得并食用食物。" pill at (410, 162, 462, 46),
+# leading "没有力气" glyphs at (432, 173, 66, 24)).
+# The toast can shift vertically when the game uses the full 16:10 viewport.
+# Keep both crops on the same rows so text must line up with the center of the pill.
+LOW_STAMINA_TOAST_ROI = (380, 136, 520, 108)
+LOW_STAMINA_STRIP_ROI = (585, LOW_STAMINA_TOAST_ROI[1], 110, LOW_STAMINA_TOAST_ROI[3])
+# Calibrated from real 1280x720 《星布谷地》 overeat prompt screenshot:
+# - Cream dialogue bubble: "现在似乎还不是很饿，需要吃饭吗？" at (537, 574, 194, 58)
+# - Right-side choice capsules: "继续食用" (862, 354, 125, 46) & "取消" (862, 410, 88, 47)
+OVEREAT_BUBBLE_ROI = (360, 535, 560, 145)
+OVEREAT_CHOICE_ROI = (820, 260, 420, 250)
+OVEREAT_CANCEL_KEYWORDS = ("取消",)
+OVEREAT_CONTINUE_KEYWORDS = ("继续食用", "确定食用", "确认食用")
+OVEREAT_CONFIRM_KEYWORDS = (
+    "还不是很饿",
+    "不是很饿",
+    "似乎还是很饱",
+    "还是很饱",
+    "即便再吃",
+    "需要吃饭吗",
+    "无法恢复",
+    "无法完全恢复",
+    "不会恢复",
+    "溢出",
+    "继续食用",
+    "确定食用",
+    "是否食用",
+    "确认食用",
+    "饱食度已满",
+    "体力已满",
+    "力气已满",
+)
+
+EAT_SETTLE_TIMEOUT_S = 4.8
+EAT_ANIM_GRACE_EXTEND_S = 1.8
+OVEREAT_TOAST_COOLDOWN_S = 1.2
+EAT_POLL_INTERVAL_S = 0.45
+
+Z_KEY_CC_THRESHOLD = 0.80
+Z_KEY_SQ_THRESHOLD = 0.78
+ZERO_MASK_CC_THRESHOLD = 0.76
+EMPTY_SLOT_GRAY_CC_THRESHOLD = 0.78
+LOW_STAMINA_TOAST_CC_THRESHOLD = 0.78
+
+
+def is_overeat_confirm_texts(texts: Iterable[str]) -> bool:
+    """Return True if OCR lines indicate the game's full-stamina / overeat confirmation prompt."""
+    joined = "".join(t.strip() for t in texts if isinstance(t, str) and t.strip())
+    if not joined:
+        return False
+    return any(kw in joined for kw in OVEREAT_CONFIRM_KEYWORDS)
+
+
+def _detect_overeat_confirm(runtime, image: np.ndarray) -> tuple[bool, object | None]:
+    """Check whether an overeat confirmation prompt is visible and return `(confirmed, cancel_hit)`."""
+    choice_hits = runtime.ocr(roi=OVEREAT_CHOICE_ROI, frame=image)
+    choice_texts = [getattr(h, "text", "") for h in choice_hits]
+    has_continue_choice = any(
+        any(kw in t for kw in OVEREAT_CONTINUE_KEYWORDS) for t in choice_texts
+    )
+    cancel_hit = next(
+        (
+            h
+            for h in choice_hits
+            if any(kw in getattr(h, "text", "") for kw in OVEREAT_CANCEL_KEYWORDS)
+            and getattr(h, "box", None)
+        ),
+        None,
+    )
+
+    confirmed = has_continue_choice
+    if not confirmed:
+        bubble_hits = runtime.ocr(roi=OVEREAT_BUBBLE_ROI, frame=image)
+        bubble_texts = [getattr(h, "text", "") for h in bubble_hits]
+        confirmed = is_overeat_confirm_texts((*choice_texts, *bubble_texts))
+        if confirmed and cancel_hit is None:
+            cancel_hit = next(
+                (
+                    h
+                    for h in bubble_hits
+                    if any(kw in getattr(h, "text", "") for kw in OVEREAT_CANCEL_KEYWORDS)
+                    and getattr(h, "box", None)
+                ),
+                None,
+            )
+    return (confirmed, cancel_hit)
+
+
+def dismiss_overeat_confirm(runtime, frame: np.ndarray | None = None) -> bool:
+    """Detect and cancel the "现在似乎还不是很饿 / 似乎还是很饱" choice dialog without eating.
+
+    In 《星布谷地》 this prompt renders as a standard bottom cream dialogue bubble paired with
+    two right-side charcoal choice capsules (`继续食用` and `取消`). Clicking `取消` dismisses
+    it cleanly without consuming food.
+    """
+    image = runtime.capture() if frame is None else frame
+    if image is None:
+        return False
+
+    confirmed, cancel_hit = _detect_overeat_confirm(runtime, image)
+    if not confirmed:
+        return False
+
+    # The dialogue bubble can finish fading in ~0.4s before the right-side choice capsules appear.
+    # Wait briefly once for the `取消` capsule so we click it cleanly instead of relying on Esc.
+    if cancel_hit is None and not getattr(runtime, "stopped", False):
+        sleep_fn = getattr(runtime, "sleep", None)
+        capture_fn = getattr(runtime, "capture", None)
+        if callable(sleep_fn) and callable(capture_fn):
+            sleep_fn(0.4)
+            if not getattr(runtime, "stopped", False):
+                refreshed = capture_fn()
+                if refreshed is not None:
+                    retry_hits = runtime.ocr(roi=OVEREAT_CHOICE_ROI, frame=refreshed)
+                    cancel_hit = next(
+                        (
+                            h
+                            for h in retry_hits
+                            if any(kw in getattr(h, "text", "") for kw in OVEREAT_CANCEL_KEYWORDS)
+                            and getattr(h, "box", None)
+                        ),
+                        None,
+                    )
+
+    if cancel_hit is not None:
+        if runtime.click_box(cancel_hit.box, post_delay=0.35) is False:
+            return False
+        runtime.log("检测到「还不是很饿」的进食确认框，已自动取消并继续。", detail=True)
+        return True
+    if runtime.press_key(VK_ESCAPE, post_delay=0.35) is False:
+        return False
+    runtime.log("检测到「还不是很饿」的进食确认框，已按 Esc 取消并继续。", detail=True)
+    return True
+
+
+def perform_safe_eat(
+    runtime,
+    food_vision: FoodVision,
+    ref_frame: np.ndarray | None,
+    *,
+    max_attempts: int = 2,
+    settle_timeout_s: float = EAT_SETTLE_TIMEOUT_S,
+    poll_interval_s: float = EAT_POLL_INTERVAL_S,
+    stamina_toast_active_fn: Callable[[np.ndarray], bool] | None = None,
+    idle_hud_ready_fn: Callable[[np.ndarray], bool] | None = None,
+    pre_eat_ready_fn: Callable[[np.ndarray], bool] | None = None,
+    pre_eat_timeout_s: float = 3.2,
+    pre_eat_settle_s: float = 0.0,
+    dismiss_popup_fn: Callable[[np.ndarray], object] | None = None,
+    out_meta: dict[str, object] | None = None,
+) -> tuple[bool, int, np.ndarray | None]:
+    """Press `[Z]` patiently to recover from 0 hunger while preventing double-Z overeat popups.
+
+    Waits for the eating animation (~2-4s) to finish and update the hunger HUD instead of rapidly
+    re-pressing `Z`, and cancels any overeat confirmation dialog if one appears.
+    When `idle_hud_ready_fn` (e.g. bottom-right `Tab`/rod idle HUD) is provided:
+    - Eating does not exit early mid-animation while the tool HUD is still hidden.
+    - Full-stamina states where the `[Z]` widget auto-hides still count as recovered once the
+      idle tool HUD returns and hunger is no longer `0`.
+    When triggered from an OCR low-stamina toast (even if template `low_stamina_toast` missed),
+    pass `stamina_toast_active_fn` so recovery requires the toast to actually disappear.
+
+    Returns `(recovered_ok, eats_added, latest_frame)`.
+    """
+    latest = ref_frame
+    meta: dict[str, object] = {
+        "z_presses": 0,
+        "pre_eat_timed_out": False,
+        "food_empty": False,
+    }
+
+    def _finish(ok: bool, added: int, img: np.ndarray | None) -> tuple[bool, int, np.ndarray | None]:
+        if out_meta is not None:
+            out_meta.update(meta)
+        return (ok, added, img)
+
+    def _confirm_food_empty(img: np.ndarray | None, st: FoodStatus) -> tuple[bool, np.ndarray | None, FoodStatus]:
+        """Confirm empty quick-eat slot across a brief re-capture so a 1-frame HUD glitch never aborts."""
+        if not (st.hud_visible and not st.food_configured):
+            return (False, img, st)
+        sleep_fn = getattr(runtime, "sleep", None)
+        cap_fn = getattr(runtime, "capture", None)
+        if callable(sleep_fn) and callable(cap_fn) and not getattr(runtime, "stopped", False):
+            sleep_fn(0.22)
+            if not getattr(runtime, "stopped", False):
+                rechk = cap_fn()
+                if rechk is not None:
+                    st2 = food_vision.inspect(rechk)
+                    if not (st2.hud_visible and not st2.food_configured):
+                        return (False, rechk, st2)
+                    return (True, rechk, st2)
+        return (True, img, st)
+
+    ref_st = food_vision.inspect(ref_frame) if ref_frame is not None else None
+    started_from_toast = bool(
+        stamina_toast_active_fn is not None
+        or (
+            ref_st is not None
+            and getattr(ref_st, "low_stamina_toast", False)
+            and not ref_st.hunger_zero
+        )
+    )
+
+    def _is_gameplay_hud_visible(img, *, z_hud_visible: bool | None = None) -> bool:
+        if img is None:
+            return False
+        if idle_hud_ready_fn is not None:
+            return bool(idle_hud_ready_fn(img))
+        return food_vision.is_hud_visible(img) if z_hud_visible is None else z_hud_visible
+
+    def _is_recovered(img, st: FoodStatus, *, hud_visible: bool | None = None) -> bool:
+        hud_ok = _is_gameplay_hud_visible(img) if hud_visible is None else hud_visible
+        if not hud_ok or st.hunger_zero:
+            return False
+        if started_from_toast and getattr(st, "low_stamina_toast", False):
+            return False
+        if stamina_toast_active_fn is not None and bool(stamina_toast_active_fn(img)):
+            return False
+        return True
+
+    def _after_overeat_dismiss() -> tuple[bool, int, np.ndarray | None] | None:
+        """Verify state after cancelling an overeat prompt without re-pressing `Z` on full stamina."""
+        nonlocal latest
+        latest = runtime.capture()
+        if latest is None:
+            return _finish(False, 0, None)
+        hud_ok = _is_gameplay_hud_visible(latest)
+        st_after = food_vision.inspect(latest)
+        if _is_recovered(latest, st_after, hud_visible=hud_ok):
+            return _finish(True, 0, latest)
+        if st_after.hunger_zero:
+            return None
+
+        # Wait briefly for dialog close animation / stale low-stamina toast fade-out.
+        fade_step_s = max(0.15, min(0.4, float(poll_interval_s)))
+        max_polls = max(1, int(round(OVEREAT_TOAST_COOLDOWN_S / fade_step_s)))
+        fade_deadline = task_time.monotonic() + OVEREAT_TOAST_COOLDOWN_S
+        polled_st = st_after
+        for _ in range(max_polls):
+            if runtime.stopped:
+                return _finish(False, 0, latest)
+            rem = fade_deadline - task_time.monotonic()
+            if rem <= 0:
+                break
+            runtime.sleep(min(fade_step_s, rem))
+            if runtime.stopped:
+                return _finish(False, 0, latest)
+            polled = runtime.capture()
+            if polled is None:
+                return _finish(False, 0, None)
+            latest = polled
+            polled_hud = _is_gameplay_hud_visible(latest)
+            polled_st = food_vision.inspect(latest)
+            if _is_recovered(latest, polled_st, hud_visible=polled_hud):
+                return _finish(True, 0, latest)
+            if polled_st.hunger_zero:
+                return None
+
+        if started_from_toast:
+            return _finish(False, 0, latest)
+        # When full stamina auto-hides the `[Z]` widget and no `idle_hud_ready_fn` is available,
+        # confirm the overeat prompt actually closed; the game itself already proved hunger > 0.
+        if idle_hud_ready_fn is None and not _detect_overeat_confirm(runtime, latest)[0]:
+            return _finish(True, 0, latest)
+        return _finish(False, 0, latest)
+
+    # Step 0: If an overeat confirmation dialog is already blocking the screen, cancel it first.
+    if latest is not None and not food_vision.is_hud_visible(latest) and not _is_gameplay_hud_visible(latest):
+        if dismiss_overeat_confirm(runtime, latest):
+            settled = _after_overeat_dismiss()
+            if settled is not None:
+                return settled
+
+    def _wait_pre_eat_ready(attempt_idx: int) -> tuple[bool, int, np.ndarray | None] | None:
+        """按 Z 前等待主界面恢复空闲（未在使用工具且无弹窗/地图/对话遮挡），避免吞 Z。
+
+        返回 `None` 表示已就绪可按 Z；返回三元组表示提前结束（已恢复/食物耗尽/停止/超时跳过）。
+        仅当调用方显式传入 `pre_eat_ready_fn` 时启用，保持既有 `idle_hud_ready_fn` 行为零变更。
+        """
+        nonlocal latest
+        assert pre_eat_ready_fn is not None
+        if latest is None:
+            latest = runtime.capture()
+            if latest is None:
+                return _finish(False, 0, None)
+        step_s = max(0.10, min(0.20, float(poll_interval_s)))
+        pre_start = task_time.monotonic()
+        pre_deadline = pre_start + max(0.0, float(pre_eat_timeout_s))
+        tried_dismiss = False
+        blocked_polls = 0
+        while not runtime.stopped:
+            if bool(pre_eat_ready_fn(latest)):
+                st_pre = food_vision.inspect(latest)
+                hud_pre = _is_gameplay_hud_visible(latest, z_hud_visible=st_pre.hud_visible)
+                if _is_recovered(latest, st_pre, hud_visible=hud_pre):
+                    return _finish(True, 1 if int(meta["z_presses"]) > 0 else 0, latest)
+                is_empty, latest, st_pre = _confirm_food_empty(latest, st_pre)
+                if is_empty:
+                    meta["food_empty"] = True
+                    return _finish(False, 0, latest)
+                hud_pre = _is_gameplay_hud_visible(latest, z_hud_visible=st_pre.hud_visible)
+                if _is_recovered(latest, st_pre, hud_visible=hud_pre):
+                    return _finish(True, 1 if int(meta["z_presses"]) > 0 else 0, latest)
+                # 首次尝试允许短暂稳定等待并复抓确认，防止刚松开移动键或界面恰好弹出时误按 Z。
+                if attempt_idx == 1 and float(pre_eat_settle_s) > 0.0:
+                    runtime.sleep(float(pre_eat_settle_s))
+                    if runtime.stopped:
+                        return _finish(False, 0, latest)
+                    rechk = runtime.capture()
+                    if rechk is None:
+                        return _finish(False, 0, None)
+                    latest = rechk
+                    if bool(pre_eat_ready_fn(latest)):
+                        st_re = food_vision.inspect(latest)
+                        hud_re = _is_gameplay_hud_visible(latest, z_hud_visible=st_re.hud_visible)
+                        if _is_recovered(latest, st_re, hud_visible=hud_re):
+                            return _finish(True, 1 if int(meta["z_presses"]) > 0 else 0, latest)
+                        is_empty_re, latest, st_re = _confirm_food_empty(latest, st_re)
+                        if is_empty_re:
+                            meta["food_empty"] = True
+                            return _finish(False, 0, latest)
+                        hud_re = _is_gameplay_hud_visible(latest, z_hud_visible=st_re.hud_visible)
+                        if _is_recovered(latest, st_re, hud_visible=hud_re):
+                            return _finish(True, 1 if int(meta["z_presses"]) > 0 else 0, latest)
+                        return None
+                else:
+                    return None
+            else:
+                blocked_polls += 1
+                if (
+                    not food_vision.is_hud_visible(latest)
+                    and not _is_gameplay_hud_visible(latest)
+                    and dismiss_overeat_confirm(runtime, latest)
+                ):
+                    settled_pre = _after_overeat_dismiss()
+                    if settled_pre is not None:
+                        return settled_pre
+                    if latest is None:
+                        return _finish(False, 0, None)
+                    continue
+                if (
+                    dismiss_popup_fn is not None
+                    and not tried_dismiss
+                    and ((task_time.monotonic() - pre_start) >= 0.70 or blocked_polls >= 4)
+                ):
+                    tried_dismiss = True
+                    res = dismiss_popup_fn(latest)
+                    if isinstance(res, tuple):
+                        cleared_pop = bool(res[0])
+                        refreshed_pop = res[1] if len(res) > 1 else None
+                    else:
+                        cleared_pop = bool(res)
+                        refreshed_pop = None
+                    if refreshed_pop is not None:
+                        latest = refreshed_pop
+                    if cleared_pop:
+                        continue
+            rem = pre_deadline - task_time.monotonic()
+            if rem <= 0.0:
+                break
+            runtime.sleep(min(step_s, rem))
+            if runtime.stopped:
+                return _finish(False, 0, latest)
+            nxt = runtime.capture()
+            if nxt is None:
+                return _finish(False, 0, None)
+            latest = nxt
+        if not runtime.stopped:
+            meta["pre_eat_timed_out"] = True
+            log_fn = getattr(runtime, "log", None)
+            if callable(log_fn):
+                log_fn("进食前等待空闲主界面超时（仍在使用工具或存在界面遮挡），本次跳过按 Z。", detail=True)
+        return _finish(False, 0, latest)
+
+    for _attempt in range(1, max(1, int(max_attempts)) + 1):
+        if runtime.stopped:
+            return _finish(False, 0, latest)
+        if pre_eat_ready_fn is not None:
+            early = _wait_pre_eat_ready(_attempt)
+            if early is not None:
+                return early
+        press_at = task_time.monotonic()
+        meta["z_presses"] = int(meta["z_presses"]) + 1
+        runtime.press_key(VK_Z, post_delay=0.0)
+        deadline = task_time.monotonic() + max(0.5, float(settle_timeout_s))
+        saw_modal = False
+        saw_eat_anim = False
+        extended_anim_grace = False
+        toast_wait_polls = 0
+        max_toast_wait_polls = max(1, math.ceil(0.9 / max(0.15, float(poll_interval_s))))
+        while not runtime.stopped:
+            remaining = deadline - task_time.monotonic()
+            sleep_s = min(max(0.15, float(poll_interval_s)), max(0.0, remaining))
+            if sleep_s > 0:
+                runtime.sleep(sleep_s)
+            if runtime.stopped:
+                return _finish(False, 0, latest)
+            latest = runtime.capture()
+            z_hud_up = food_vision.is_hud_visible(latest)
+            hud_up = _is_gameplay_hud_visible(latest, z_hud_visible=z_hud_up)
+            st = food_vision.inspect(latest)
+            if (
+                (not hud_up)
+                or (not z_hud_up)
+                or (ref_st is not None and bool(ref_st.hunger_zero) != bool(st.hunger_zero))
+            ):
+                saw_eat_anim = True
+            if _is_recovered(latest, st, hud_visible=hud_up):
+                # 由力气不足 toast 触发且启用进食前守卫时，若按 Z 后 <0.9s toast 就自然消失且从未见到
+                # HUD 隐藏/饥饿值变化，继续短暂观察避免把工具残余提示淡出误判为吃成功。
+                now_poll = task_time.monotonic()
+                if (
+                    started_from_toast
+                    and pre_eat_ready_fn is not None
+                    and (not saw_eat_anim)
+                    and toast_wait_polls < max_toast_wait_polls
+                    and (now_poll - press_at) < 0.9
+                    and now_poll < deadline
+                ):
+                    toast_wait_polls += 1
+                    continue
+                return _finish(True, 1, latest)
+            # If pressing Z opened an overeat confirmation modal (occluding the bottom-right HUD),
+            # cancel it immediately and wait for the dialog/toast to settle without double-pressing Z.
+            if not z_hud_up and not hud_up:
+                if dismiss_overeat_confirm(runtime, latest):
+                    saw_modal = True
+                    settled = _after_overeat_dismiss()
+                    if settled is not None:
+                        return settled
+                    break
+            if task_time.monotonic() >= deadline:
+                if saw_eat_anim and (not hud_up) and (not z_hud_up) and (not extended_anim_grace):
+                    extended_anim_grace = True
+                    deadline = task_time.monotonic() + EAT_ANIM_GRACE_EXTEND_S
+                    continue
+                break
+        if saw_modal:
+            continue
+        # Final check before retrying Z: make sure no confirmation dialog is sitting on screen.
+        if latest is not None and dismiss_overeat_confirm(runtime, latest):
+            settled = _after_overeat_dismiss()
+            if settled is not None:
+                return settled
+        # Re-check slot before sending a second Z in case eating just finished or food just ran out.
+        if latest is not None:
+            st_retry = food_vision.inspect(latest)
+            hud_retry = _is_gameplay_hud_visible(latest, z_hud_visible=st_retry.hud_visible)
+            if _is_recovered(latest, st_retry, hud_visible=hud_retry):
+                return _finish(True, 1, latest)
+            is_empty_retry, latest, st_retry = _confirm_food_empty(latest, st_retry)
+            if is_empty_retry:
+                meta["food_empty"] = True
+                return _finish(False, 0, latest)
+    return _finish(False, 0, latest)
+
+
+@dataclass(frozen=True)
+class FoodStatus:
+    hud_visible: bool
+    hunger_zero: bool
+    food_configured: bool
+    zero_score: float = 0.0
+    empty_score: float = 0.0
+    low_stamina_toast: bool = False
+    toast_score: float = 0.0
+
+    @property
+    def should_eat(self) -> bool:
+        return (
+            self.hud_visible
+            and (self.hunger_zero or self.low_stamina_toast)
+            and self.food_configured
+        )
+
+
+class FoodVision:
+    """Fast (<0.2ms, zero-OCR) dual-track detector for auto-eating (`Z`).
+
+    Triggers when the bottom-right `[Z]` quick-eat food slot is visible and configured AND either:
+    1. Hunger displays bright orange `0` (`hunger_zero`), OR
+    2. The top-center dark toast `"没有力气..."` appears when remaining stamina is non-zero
+       but insufficient for a tool action like multi-tile watering (`low_stamina_toast`).
+    """
+
+    def __init__(self, image_root: Path = RESOURCE / "image" / "exploration"):
+        self._image_root = image_root
+        self._z_tpl = self._load_bgr("food_z_key.png")
+        self._empty_gray = self._load_gray("food_empty.png")
+        self._zero_mask = self._load_gray("food_zero_mask.png")
+        self._no_stamina_gray = self._load_gray("food_no_stamina.png")
+        self._z_templates = self._scaled_hud_templates(self._z_tpl)
+        self._empty_templates = self._scaled_hud_templates(self._empty_gray)
+        if self._zero_mask is not None:
+            x, y, w, h = cv2.boundingRect(self._zero_mask)
+            self._zero_shape = self._zero_mask[y:y + h, x:x + w]
+        else:
+            self._zero_shape = None
+
+    @staticmethod
+    def _scaled_hud_templates(image: np.ndarray | None) -> tuple[np.ndarray, ...]:
+        if image is None:
+            return ()
+        h, w = image.shape[:2]
+        scaled = tuple(
+            cv2.resize(image, (w, max(1, round(h * scale))), interpolation=cv2.INTER_LINEAR)
+            for scale in _FOOD_KEY_SCALE_Y
+        )
+        return (image, *scaled)
+
+    def _load_bgr(self, filename: str) -> np.ndarray | None:
+        path = self._image_root / filename
+        if not path.is_file():
+            return None
+        raw = cv2.imdecode(np.fromfile(str(path), dtype=np.uint8), cv2.IMREAD_COLOR)
+        return np.ascontiguousarray(raw) if raw is not None and raw.ndim == 3 else None
+
+    def _load_gray(self, filename: str) -> np.ndarray | None:
+        path = self._image_root / filename
+        if not path.is_file():
+            return None
+        raw = cv2.imdecode(np.fromfile(str(path), dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
+        return np.ascontiguousarray(raw) if raw is not None and raw.ndim == 2 else None
+
+    @property
+    def ready(self) -> bool:
+        return bool(self._z_templates and self._empty_templates and self._zero_shape is not None and self._zero_shape.size)
+
+    @property
+    def toast_ready(self) -> bool:
+        return self._no_stamina_gray is not None
+
+    def _match_low_stamina_toast(self, frame: np.ndarray) -> float:
+        """Match the stamina text and confirm the charcoal pill at the same height."""
+        reference = self._no_stamina_gray
+        if reference is None:
+            return 0.0
+
+        sx, sy, sw, sh = LOW_STAMINA_STRIP_ROI
+        strip = frame[sy:sy + sh, sx:sx + sw]
+        b = strip[:, :, 0].astype(np.int16)
+        g = strip[:, :, 1].astype(np.int16)
+        r = strip[:, :, 2].astype(np.int16)
+        dark = (b < 118) & (g < 118) & (r < 122) & (np.abs(r - b) < 35)
+        if float(dark.mean()) < 0.16:
+            return 0.0
+
+        rx, ry, rw, rh = LOW_STAMINA_TOAST_ROI
+        crop_gray = cv2.cvtColor(frame[ry:ry + rh, rx:rx + rw], cv2.COLOR_BGR2GRAY)
+        height, width = reference.shape
+        compact = cv2.resize(reference, (width, round(height * 0.90)), interpolation=cv2.INTER_LINEAR)
+        best = 0.0
+        for template in (reference, compact):
+            th, tw = template.shape
+            result = cv2.matchTemplate(crop_gray, template, cv2.TM_CCOEFF_NORMED)
+            valid = np.where(np.isfinite(result) & (result <= 1.01), result, 0.0)
+            _, score, _, (lx, ly) = cv2.minMaxLoc(valid)
+            if score < LOW_STAMINA_TOAST_CC_THRESHOLD:
+                best = max(best, score)
+                continue
+            if float(dark[ly:ly + th].mean()) < 0.45:
+                continue
+            patch = crop_gray[ly:ly + th, lx:lx + tw]
+            margin = np.concatenate([patch[:3, :].ravel(), patch[-3:, :].ravel()])
+            if float(np.median(margin)) > 115.0:
+                continue
+            if float(np.percentile(patch, 96) - np.percentile(patch, 15)) < 65.0:
+                continue
+            best = max(best, score)
+        return best
+
+    def _match_hunger_zero(self, frame: np.ndarray, key_xy: tuple[int, int] | None) -> float:
+        """Require a single hollow zero in the short band to the left of the food key."""
+        template = self._zero_shape
+        if template is None or not template.size:
+            return 0.0
+
+        if key_xy is None:
+            x, y, w, h = HUNGER_ZERO_ROI
+        else:
+            kx, ky = key_xy
+            x, y, w, h = kx - 87, ky - 51, 48, 39
+        hsv = cv2.cvtColor(frame[y:y + h, x:x + w], cv2.COLOR_BGR2HSV)
+        orange = cv2.inRange(hsv, (4, 135, 135), (22, 255, 255))
+        if cv2.countNonZero(orange) < 45:
+            return 0.0
+
+        _, labels, stats, _ = cv2.connectedComponentsWithStats(orange)
+        best = 0.0
+        for idx, (sx, sy, sw, sh, area) in enumerate(stats[1:], start=1):
+            if not (45 <= area <= 135 and 7 <= sw <= 16 and 11 <= sh <= 21):
+                continue
+            # Reject the zero in a multi-digit number. Ignore orange objects elsewhere in the ROI.
+            row = orange[sy:sy + sh]
+            if cv2.countNonZero(row[:, max(0, sx - 7):sx]) + cv2.countNonZero(row[:, sx + sw:sx + sw + 7]) > 8:
+                continue
+            glyph = labels[sy:sy + sh, sx:sx + sw] == idx
+            if float(np.mean(glyph[sh // 3:2 * sh // 3, sw // 3:2 * sw // 3])) > 0.35:
+                continue
+            normalized = cv2.resize(glyph.astype(np.uint8) * 255, template.shape[::-1], interpolation=cv2.INTER_LINEAR)
+            score = float(cv2.matchTemplate(normalized, template, cv2.TM_CCOEFF_NORMED)[0, 0])
+            best = max(best, score)
+        return best
+
+    def _locate_z_keycap(self, frame: np.ndarray) -> tuple[int, int] | None:
+        x, y, w, h = _FOOD_KEY_SEARCH_ROI
+        crop = frame[y:y + h, x:x + w]
+        for template in self._z_templates:
+            th, tw = template.shape[:2]
+            if crop.shape[0] < th or crop.shape[1] < tw:
+                continue
+            corr = cv2.matchTemplate(crop, template, cv2.TM_CCOEFF_NORMED)
+            _, cc, _, (px, py) = cv2.minMaxLoc(corr)
+            if cc < Z_KEY_CC_THRESHOLD:
+                continue
+            patch = crop[py:py + th, px:px + tw]
+            similarity = 1.0 - float(cv2.matchTemplate(patch, template, cv2.TM_SQDIFF_NORMED)[0, 0])
+            if similarity >= Z_KEY_SQ_THRESHOLD:
+                return (x + px + tw // 2, y + py + th // 2)
+        return None
+
+    def is_hud_visible(self, frame: np.ndarray | None) -> bool:
+        """Return True if the bottom-right [Z] quick-eat keycap is visible."""
+        return (
+            frame is not None
+            and frame.ndim == 3
+            and frame.shape[0] >= 720
+            and frame.shape[1] >= 1280
+            and self._locate_z_keycap(frame) is not None
+        )
+
+    def _empty_slot_score(self, frame: np.ndarray, key_xy: tuple[int, int]) -> float:
+        """Grayscale NCC against the crossed spoon-and-fork placeholder above the key."""
+        x, y = key_xy
+        crop = cv2.cvtColor(frame[y - 54:y - 4, x - 33:x + 33], cv2.COLOR_BGR2GRAY)
+        best = 0.0
+        for template in self._empty_templates:
+            th, tw = template.shape[:2]
+            if crop.shape[0] < th or crop.shape[1] < tw:
+                continue
+            result = cv2.matchTemplate(crop, template, cv2.TM_CCOEFF_NORMED)
+            valid = np.where(np.isfinite(result) & (result <= 1.01), result, 0.0)
+            best = max(best, float(cv2.minMaxLoc(valid)[1]))
+        return best
+
+    def inspect(self, frame: np.ndarray | None) -> FoodStatus:
+        """Detect the visible food slot and whether the gauge or toast requires eating."""
+        if frame is None or frame.ndim != 3 or frame.shape[0] < 720 or frame.shape[1] < 1280 or not self.ready:
+            return FoodStatus(False, False, False)
+
+        key = self._locate_z_keycap(frame)
+        zero_score = self._match_hunger_zero(frame, key)
+        hunger_zero = zero_score >= ZERO_MASK_CC_THRESHOLD
+        toast_score = 0.0 if hunger_zero else self._match_low_stamina_toast(frame)
+        empty_score = self._empty_slot_score(frame, key) if key is not None else 0.0
+        return FoodStatus(
+            hud_visible=key is not None,
+            hunger_zero=hunger_zero,
+            food_configured=key is not None and empty_score < EMPTY_SLOT_GRAY_CC_THRESHOLD,
+            zero_score=zero_score,
+            empty_score=empty_score,
+            low_stamina_toast=toast_score >= LOW_STAMINA_TOAST_CC_THRESHOLD,
+            toast_score=toast_score,
+        )

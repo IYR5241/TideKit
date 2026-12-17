@@ -38,11 +38,14 @@
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m compileall -q agent tools tests scripts desktop_clone/auto_enter_game.py
-.\.venv\Scripts\python.exe -S tests/test_suite.py
-.\.venv\Scripts\python.exe agent/standalone_runner.py --list-tasks
+.\.venv\Scripts\python.exe -m compileall -q tidekit tools tests scripts desktop_clone/auto_enter_game.py
+.\.venv\Scripts\python.exe -S tests/test_runner_and_cli.py
+.\.venv\Scripts\python.exe -S tests/test_options_schema.py
+.\.venv\Scripts\python.exe -S tests/test_env_profiles.py
+.\.venv\Scripts\python.exe -S tests/test_harvest_ledger.py
+.\.venv\Scripts\python.exe tidekit/runner.py --list-tasks
 .\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r tests/requirements.txt
-.\.venv\Scripts\python.exe tests/test_optics.py
+.\.venv\Scripts\python.exe tests/test_optics_sim.py
 .\.venv\Scripts\python.exe tools/env_sim/simulate.py
 ```
 
@@ -54,7 +57,7 @@ python -m venv .venv
 2. 先执行下方自检。看到最后一条 JSON 的 `state` 为 `ok` 后，再启动主程序。自检使用合成帧验证 Tasker 回调，加载模板、地图、图集、环境配置和模型，不搜索游戏窗口或发送实际输入。
 
 ```powershell
-.\python\python.exe -B -X utf8 agent/standalone_runner.py --self-check
+.\python\python.exe -B -X utf8 tidekit/runner.py --self-check
 .\TideKit.exe
 ```
 
@@ -92,8 +95,8 @@ flowchart TB
 
 | 目录 | 内容 |
 | --- | --- |
-| `desktop_clone/` | .NET 10 WinForms、RDP、RawMouse、分身代理、日报与定时守护 |
-| `agent/` | Runner、配置校验、任务动作、视觉、导航与统计 |
+| `desktop_clone/` | 分层 .NET 10 桌面端：`UI/`、`Session/`、`Services/`、`Interop/` 及进游脚本 |
+| `tidekit/` | 分层 Python 引擎：`core/`、`vision/`、`navigation/`、`coastal/`、`river/`、`beach/`、`tasks/` 及 `runner.py` |
 | `config/` | 统一配置模板、海钓与河钓标定 |
 | `resource/` | 管线、模板、地图、图集、物价表、赶海标定及模型元数据 |
 | `tools/env_sim/` | 合成场景、光学模型、诊断分类和 RGB 拟合 |
@@ -128,7 +131,7 @@ flowchart TB
 ```powershell
 $id = [guid]::NewGuid().ToString("N")
 Write-Output "cache/$id.flag"
-.\python\python.exe -B -X utf8 -u agent/standalone_runner.py --task fishing_river `
+.\python\python.exe -B -X utf8 -u tidekit/runner.py --task fishing_river `
   --config config/suite_config.json --status-file "cache/$id.json" --stop-file "cache/$id.flag"
 ```
 

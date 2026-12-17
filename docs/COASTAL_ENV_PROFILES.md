@@ -53,12 +53,12 @@
 | 文件 | 入口与职责 |
 | --- | --- |
 | [config/coastal_env_profiles.json](../config/coastal_env_profiles.json) | 唯一的人工调参入口。含六组公共数值、七个独立环境和维护备注。 |
-| [agent/coastal_env_profiles.py](../agent/coastal_env_profiles.py) | `BASELINE`、`DEFAULT_CONFIG`、`ProfileMeta`、六个参数类、`CoastalEnvProfile`、`load_coastal_env_profiles()` 和 `CoastalEnvironmentSelector`。负责内置基线、逐层合并、范围检查、只读快照和防抖。 |
-| [agent/action/coastal_fishing.py](../agent/action/coastal_fishing.py) | `CoastalFishingAction.run()` 及内部 `_observe_environment()` 负责加载、采样和切换。`_strong_nearby_fish()`、`_can_reuse_stopped_fish()`、`_verify_fish_multi_angle()` 负责验鱼。`_finish_cast_and_reel()` 汇总收竿结果。`_PatrolSprintSync.sync()`、`_should_contour_2d_sprint()`、`_bypass_pier_obstacle()`、`_bypass_pier_with_pose()` 使用巡逻与码头参数。 |
-| [agent/coastal_vision.py](../agent/coastal_vision.py) | `_FishLearning` 存放单桶学习态。`CoastalAdaptiveTracker` 切换状态、计算倍率并记录反馈。`detect_fish_shadows()` 与 `detect_coastal_fish_crop()` 负责整帧和局部检测。`aim_and_cast_reticle()`、内部 `_sea_candidates()` 和 `_match_radial_inward_fish()` 负责重锚和实线保护。 |
-| [agent/fishing_vision.py](../agent/fishing_vision.py) | `FishingVision.detect_red_line()` 保留共享签名和固定默认值。`_detect_red_line()` 为内部参数化算法。`CoastalFishingVision.red_line` 持有当前任务的只读红线参数，`red_ridge_candidate()` 做补检，`run_reel_loop()` 按竿固定参数。 |
+| [tidekit/coastal/env_profiles.py](../tidekit/coastal/env_profiles.py) | `BASELINE`、`DEFAULT_CONFIG`、`ProfileMeta`、六个参数类、`CoastalEnvProfile`、`load_coastal_env_profiles()` 和 `CoastalEnvironmentSelector`。负责内置基线、逐层合并、范围检查、只读快照和防抖。 |
+| [tidekit/coastal/action.py](../tidekit/coastal/action.py) | `CoastalFishingAction.run()` 及内部 `_observe_environment()` 负责加载、采样和切换。`_strong_nearby_fish()`、`_can_reuse_stopped_fish()`、`_verify_fish_multi_angle()` 负责验鱼。`_finish_cast_and_reel()` 汇总收竿结果。`_PatrolSprintSync.sync()`、`_should_contour_2d_sprint()`、`_bypass_pier_obstacle()`、`_bypass_pier_with_pose()` 使用巡逻与码头参数。 |
+| [tidekit/coastal/vision.py](../tidekit/coastal/vision.py) | `_FishLearning` 存放单桶学习态。`CoastalAdaptiveTracker` 切换状态、计算倍率并记录反馈。`detect_fish_shadows()` 与 `detect_coastal_fish_crop()` 负责整帧和局部检测。`aim_and_cast_reticle()`、内部 `_sea_candidates()` 和 `_match_radial_inward_fish()` 负责重锚和实线保护。 |
+| [tidekit/vision/fishing_vision.py](../tidekit/vision/fishing_vision.py) | `FishingVision.detect_red_line()` 保留共享签名和固定默认值。`_detect_red_line()` 为内部参数化算法。`CoastalFishingVision.red_line` 持有当前任务的只读红线参数，`red_ridge_candidate()` 做补检，`run_reel_loop()` 按竿固定参数。 |
 
-[光学特征模块](../agent/env_optical_features.py) 对单帧做纯函数计算。[采样模块](../agent/coastal_samples.py) 用 `_scene_lighting_metrics_v2()` 同时返回光学候选和旧分类，本地统计使用该接口。套件仅在本地计算，不发送样本。
+[光学特征模块](../tidekit/vision/env_optical_features.py) 对单帧做纯函数计算。[采样模块](../tidekit/coastal/samples.py) 用 `_scene_lighting_metrics_v2()` 同时返回光学候选和旧分类，本地统计使用该接口。套件仅在本地计算，不发送样本。
 
 ### 2.1 启动与合并顺序
 

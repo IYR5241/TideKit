@@ -46,13 +46,12 @@ import numpy as np
 # Resolve suite root & import shared vision/ORT modules
 SCRIPT_DIR = Path(__file__).resolve().parent
 MAA_ROOT = SCRIPT_DIR.parent
-AGENT_DIR = MAA_ROOT / "agent"
-if str(AGENT_DIR) not in sys.path:
-    sys.path.insert(0, str(AGENT_DIR))
+if str(MAA_ROOT) not in sys.path:
+    sys.path.insert(0, str(MAA_ROOT))
 
-from entry_overlay import EntryOverlay
-from dialogue import DialogueDetector
-from fishing_vision import (
+from tidekit.vision.entry_overlay import EntryOverlay
+from tidekit.vision.dialogue import DialogueDetector
+from tidekit.vision.fishing_vision import (
     BLOCKING_DISMISS_ALT_POINTS,
     BLOCKING_DISMISS_POINT,
     BLOCKING_MONTHLY_CARD_CLAIM_KEYWORDS,
@@ -64,7 +63,7 @@ from fishing_vision import (
     FishingVision,
     is_idle_hud,
 )
-from ort_ctypes import create_ort_session
+from tidekit.vision.ort_ctypes import create_ort_session
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
