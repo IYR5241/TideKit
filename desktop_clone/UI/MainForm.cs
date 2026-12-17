@@ -565,11 +565,18 @@ internal sealed partial class MainForm : Form
         StartHostControlPipeListener();
         StartWebDashboardServer();
 
-        // Auto-connect immediately on startup
+        // Auto-connect immediately on startup; one-click launchers also auto-open the Web dashboard
         BeginInvoke(new Action(() =>
         {
-            if (_trigger != null) StartTask(TriggerIndex(_trigger), true);
-            else ConnectOrReconnect();
+            if (_trigger != null)
+            {
+                OpenWebDashboard();
+                StartTask(TriggerIndex(_trigger), true);
+            }
+            else
+            {
+                ConnectOrReconnect();
+            }
         }));
     }
 
@@ -1836,7 +1843,11 @@ internal sealed partial class MainForm : Form
                         writer.FlushAsync(ioCts.Token).GetAwaiter().GetResult();
                         if (!IsDisposed)
                         {
-                            BeginInvoke(() => StartTask(TriggerIndex(cmd), true));
+                            BeginInvoke(() =>
+                            {
+                                OpenWebDashboard();
+                                StartTask(TriggerIndex(cmd), true);
+                            });
                         }
                     }
                     else
