@@ -1,0 +1,82 @@
+{
+  "MaaPetit_Daily_Action": {
+    "recognition": "DirectHit",
+    "action": "DoNothing"
+  },
+  "MaaPetit_Daily_OCR": {
+    "recognition": "OCR",
+    "expected": [
+      ".*"
+    ],
+    "roi": [
+      0,
+      0,
+      1280,
+      720
+    ],
+    "action": "DoNothing"
+  },
+  "MaaPetit_UITemplate": {
+    "recognition": "Custom",
+    "custom_recognition": "maapetit.ui_template",
+    "custom_recognition_param": {
+      "roi": [
+        0,
+        0,
+        1280,
+        720
+      ],
+      "template": "ui/close_x.png",
+      "threshold": 0.8
+    },
+    "action": "DoNothing"
+  },
+  "MaaPetit_CloseGame": {
+    "recognition": "DirectHit",
+    "action": "Custom",
+    "custom_action": "maapetit.close_game",
+    "custom_action_param": {
+      "graceful_wait": 6.0
+    },
+    "timeout": 30000
+  },
+  "MaaPetit_MainDetected": {
+    "recognition": "OCR",
+    "expected": [
+      "手机",
+      "背包",
+      "地图",
+      "络米足迹",
+      "活动中心",
+      "星订单",
+      "小街角",
+      "备忘录",
+      "相机"
+    ],
+    "roi": [
+      0,
+      0,
+      1280,
+      720
+    ],
+    "action": "DoNothing"
+  },
+  "MaaPetit_RewardLayer": {
+    "recognition": "OCR",
+    "expected": [
+      "点击屏幕继续",
+      "点击空白处继续",
+      "点击任意位置继续",
+      "点击继续",
+      "获得物品",
+      "领取奖励"
+    ],
+    "roi": [
+      180,
+      100,
+      920,
+      580
+    ],
+    "action": "DoNothing"
+  }
+}

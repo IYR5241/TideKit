@@ -1,0 +1,234 @@
+{
+  "MaaPetit_Key_Phone": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "phone",
+      "key": "esc"
+    }
+  },
+  "MaaPetit_Key_Map": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "map",
+      "key": "m"
+    }
+  },
+  "MaaPetit_Key_Backpack": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "backpack",
+      "key": "e"
+    }
+  },
+  "MaaPetit_Key_Menu": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "menu",
+      "key": "escape"
+    }
+  },
+  "MaaPetit_Key_Interact": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "interact",
+      "key": "f"
+    }
+  },
+  "MaaPetit_Key_Jump": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "jump",
+      "key": "space"
+    }
+  },
+  "MaaPetit_Key_Skip": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "skip",
+      "key": "f"
+    }
+  },
+  "MaaPetit_Key_ToolRing": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "tool_ring",
+      "key": "Tab"
+    }
+  },
+  "MaaPetit_Key_Footprints": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "footprints",
+      "key": "L"
+    }
+  },
+  "MaaPetit_Key_StarBay": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "star_bay",
+      "key": "X"
+    }
+  },
+  "MaaPetit_Key_Camera": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "camera",
+      "key": "C"
+    }
+  },
+  "MaaPetit_Key_Memo": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "memo",
+      "key": "J"
+    }
+  },
+  "MaaPetit_Key_Emote": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "emote",
+      "key": "Q"
+    }
+  },
+  "MaaPetit_Key_ActionWheel": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "action_wheel",
+      "key": "Q"
+    }
+  },
+  "MaaPetit_Key_Chat": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "chat",
+      "key": "Enter"
+    }
+  },
+  "MaaPetit_Key_LifeGuide": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "life_guide",
+      "key": "G"
+    }
+  },
+  "MaaPetit_Key_Events": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "events",
+      "key": "F2"
+    }
+  },
+  "MaaPetit_Key_Gacha": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "gacha",
+      "key": "F3"
+    }
+  },
+  "MaaPetit_Key_Food": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "food",
+      "key": "Z"
+    }
+  },
+  "MaaPetit_Key_Cursor": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "cursor",
+      "key": "Alt"
+    }
+  },
+  "MaaPetit_Key_StowTool": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "stow_tool",
+      "key": "R"
+    }
+  },
+  "MaaPetit_Key_SlowWalk": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "slow_walk",
+      "key": "LCtrl"
+    }
+  },
+  "MaaPetit_Key_Sprint": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "sprint",
+      "key": "MouseRight"
+    }
+  },
+  "MaaPetit_Key_Forward": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "forward",
+      "key": "W"
+    }
+  },
+  "MaaPetit_Key_Left": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "left",
+      "key": "A"
+    }
+  },
+  "MaaPetit_Key_Backward": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "backward",
+      "key": "S"
+    }
+  },
+  "MaaPetit_Key_Right": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "right",
+      "key": "D"
+    }
+  },
+  "MaaPetit_Key_PrimaryAction": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "primary_action",
+      "key": "MouseLeft"
+    }
+  },
+  "MaaPetit_Key_SecondaryAction": {
+    "action": "Custom",
+    "custom_action": "PressConfiguredKeyAction",
+    "custom_action_param": {
+      "action": "secondary_action",
+      "key": "MouseRight"
+    }
+  }
+}

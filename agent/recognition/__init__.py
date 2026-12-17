@@ -1,0 +1,1 @@
+"""StarryCoastSuite custom recognition modules."""
