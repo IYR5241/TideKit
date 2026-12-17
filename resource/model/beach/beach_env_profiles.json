@@ -1,0 +1,160 @@
+{
+  "version": 2,
+  "env_mode": "active",
+  "default": {
+    "note": "第 15 轮基线。各环境只需填写差异项，检测阈值留空或设为 null 时沿用模型元数据。",
+    "onnx_thresholds": {},
+    "cls_thresholds": {
+      "hole_occ_min": 0.78,
+      "hole_dual_min": 0.45,
+      "hole_empty_min": 0.65,
+      "hole_empty_veto": 0.9,
+      "direct_min_conf": 0.62,
+      "direct_empty_override": 0.7,
+      "direct_body_min_conf": 0.3,
+      "lookback_min": 0.62,
+      "rush_min": 0.72
+    },
+    "rock_opening": {
+      "max_val": 124,
+      "shade_ratio": 0.62,
+      "dark_floor": 36,
+      "sat_max": 75
+    },
+    "shoal_hsv": {
+      "lower": [38, 42, 46],
+      "upper": [101, 255, 255],
+      "enter_green_ratio": 0.28,
+      "exit_green_ratio": 0.17,
+      "reef_green_ratio": 0.2,
+      "active_green_ratio": 0.18,
+      "drift_green_ratio": 0.22
+    },
+    "cv_candidates": {
+      "glare_val": 232,
+      "glare_sat": 90,
+      "warm_sat": 85,
+      "warm_val": 59,
+      "hot_min_conf": 0.7
+    },
+    "prompt_yellow": {
+      "lower": [18, 110, 160],
+      "upper": [35, 255, 255]
+    },
+    "ui_guards": {
+      "map_gray_v_min": 30,
+      "map_gray_v_max": 95,
+      "map_gray_s_max": 54,
+      "map_gray_ratio": 0.32,
+      "map_gold_lower": [15, 110, 150],
+      "map_gold_upper": [36, 255, 255],
+      "map_gold_ratio": 0.12,
+      "bag_light_min": 185
+    }
+  },
+  "profiles": {
+    "day_clear": {
+      "note": "白天晴天先沿用白天基线，后续晴天实测只改本段。",
+      "onnx_thresholds": {},
+      "cls_thresholds": {},
+      "rock_opening": {
+        "max_val": 124
+      },
+      "shoal_hsv": {},
+      "cv_candidates": {},
+      "prompt_yellow": {},
+      "ui_guards": {},
+      "locked": true
+    },
+    "day_snow": {
+      "note": "白天雪地或阴亮场景，保留第 13 至 15 轮的高亮洞口和反光过滤参数。",
+      "onnx_thresholds": {},
+      "cls_thresholds": {},
+      "rock_opening": {
+        "max_val": 124,
+        "shade_ratio": 0.62,
+        "dark_floor": 36,
+        "sat_max": 75
+      },
+      "shoal_hsv": {},
+      "cv_candidates": {
+        "glare_val": 232,
+        "glare_sat": 90
+      },
+      "prompt_yellow": {},
+      "ui_guards": {},
+      "locked": true
+    },
+    "dusk": {
+      "note": "暖色黄昏",
+      "rock_opening": {
+        "max_val": 99,
+        "shade_ratio": 0.66,
+        "dark_floor": 39,
+        "sat_max": 84
+      },
+      "shoal_hsv": {
+        "enter_green_ratio": 0.26,
+        "exit_green_ratio": 0.16
+      }
+    },
+    "night": {
+      "note": "夜间",
+      "rock_opening": {
+        "max_val": 94,
+        "shade_ratio": 0.62,
+        "dark_floor": 36,
+        "sat_max": 75
+      },
+      "shoal_hsv": {
+        "lower": [40, 58, 42],
+        "enter_green_ratio": 0.26,
+        "exit_green_ratio": 0.16,
+        "upper": [101, 255, 255]
+      },
+      "cv_candidates": {
+        "glare_val": 224,
+        "glare_sat": 95,
+        "warm_val": 49
+      }
+    },
+    "day_overcast": {
+      "note": "阴天柔光",
+      "rock_opening": {
+        "max_val": 109,
+        "shade_ratio": 0.65,
+        "dark_floor": 39,
+        "sat_max": 84
+      },
+      "shoal_hsv": {
+        "lower": [42, 44, 43],
+        "upper": [99, 255, 255]
+      },
+      "cv_candidates": {
+        "glare_val": 228,
+        "glare_sat": 95,
+        "warm_val": 63
+      }
+    },
+    "day_rain": {
+      "note": "日雨",
+      "rock_opening": {
+        "max_val": 118,
+        "shade_ratio": 0.65,
+        "dark_floor": 39,
+        "sat_max": 84
+      },
+      "shoal_hsv": {
+        "lower": [42, 44, 43],
+        "upper": [100, 255, 255]
+      },
+      "cv_candidates": {
+        "glare_val": 215,
+        "glare_sat": 107,
+        "warm_sat": 91,
+        "warm_val": 63,
+        "cv_confirm_frames": 2
+      }
+    }
+  }
+}

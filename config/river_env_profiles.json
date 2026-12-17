@@ -1,0 +1,61 @@
+{
+  "version": 2,
+  "env_mode": "active",
+  "profiles": {
+    "day_overcast": {
+      "water_fill": {
+        "lower": [69, 78, 49],
+        "upper": [87, 219, 174],
+        "bg": [-44, 5],
+        "br_min": 20,
+        "min_high": 0,
+        "max_high": 255
+      },
+      "recover_bank": true,
+      "repeat_guard_s": 1.2,
+      "crop_after_s": 4.2,
+      "crop_confidence": 0.48
+    },
+    "day_rain": {
+      "water_fill": {
+        "lower": [78, 78, 49],
+        "upper": [93, 219, 174],
+        "bg": [-27, 5],
+        "br_min": 27,
+        "min_high": 0,
+        "max_high": 255
+      },
+      "recover_bank": true,
+      "repeat_guard_s": 1.2,
+      "crop_after_s": 5.0,
+      "crop_confidence": 0.52,
+      "cv_retry_s": [4.0, 12.0],
+      "rain_confirm_frames": 2,
+      "rain_radius_px": 32
+    },
+    "dusk": {
+      "water_fill": {
+        "lower": [45, 78, 49],
+        "upper": [96, 219, 174],
+        "bg": [-54, 12],
+        "br_min": -10,
+        "min_high": 0,
+        "max_high": 136
+      },
+      "recover_bank": true,
+      "repeat_guard_s": 1.2,
+      "crop_after_s": 4.2,
+      "crop_confidence": 0.48
+    },
+    "twilight": {
+      "water_fill": {
+        "lower": [84, 78, 49],
+        "upper": [101, 219, 174],
+        "bg": [-13, 19],
+        "br_min": 26,
+        "min_high": 106,
+        "max_high": 255
+      }
+    }
+  }
+}

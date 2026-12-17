@@ -1,0 +1,291 @@
+{
+  "schema_version": 2,
+  "env_mode": "active",
+  "notes": "仅调整 environments 内未锁桶。锁桶使用内置 R2。shadow 使用旧路由和旧参数，同时记录候选。",
+  "defaults": {
+    "red_line": {
+      "high_vivid_hsv": [166, 110, 140, 179, 255, 255],
+      "pure_vivid_hsv": [0, 130, 150, 2, 255, 255],
+      "warm_vivid_hsv": [3, 140, 175, 8, 255, 255],
+      "high_aa_hsv": [170, 68, 165, 179, 255, 255],
+      "pure_aa_hsv": [0, 80, 175, 2, 255, 255],
+      "warm_aa_hsv": [3, 72, 175, 10, 139, 255],
+      "warm_redness_min": 38,
+      "hit_samples_min": 22,
+      "ridge_min": 40,
+      "flank_ratio_max": 0.18,
+      "ridge_enabled": true,
+      "ridge_confirm_frames": 2,
+      "ridge_hsv": [0, 72, 145, 10, 255, 255],
+      "ridge_core_hsv": [0, 80, 145, 8, 255, 255],
+      "ridge_core_pixels_min": 24,
+      "ridge_tophat_min": 28,
+      "ridge_redness_min": 43,
+      "ridge_delta_min": 36,
+      "ridge_good_min": 22,
+      "ridge_core_min": 15,
+      "ridge_core_ratio": 0.55,
+      "ridge_median_min": 42,
+      "initial_lift_s": 1.3,
+      "no_red_poll_ms": 35
+    },
+    "fish_detect": {
+      "initial_scale": 1,
+      "min_scale": 0.78,
+      "gold_min_scale": 0.85,
+      "max_scale": 1.35,
+      "relax_after_s": 22,
+      "relax_interval_s": 14,
+      "relax_step": 0.06,
+      "ai_conf": 0.2,
+      "ai_conf_min": 0.16,
+      "ai_conf_max": 0.45,
+      "ai_gold_conf": 0.26,
+      "crop_enabled": true,
+      "crop_conf": 0.48,
+      "crop_fp_window_s": 180,
+      "crop_after_s": 4,
+      "crop_interval_s": 1.2,
+      "crop_fast_after_s": 12,
+      "crop_fast_interval_s": 0.75,
+      "dark_reference_v": 110,
+      "primary_g_drop": 8.5,
+      "day_v_drop": 16,
+      "gold_v_boost": 24,
+      "dusk_rb_min": 0.48,
+      "dusk_s_boost": 16,
+      "night_v_max": 88,
+      "night_v_boost": 6,
+      "rain_confirm_frames": 1,
+      "rain_radius_px": 32
+    },
+    "verify": {
+      "fast_enabled": false,
+      "strong_conf": 65,
+      "brake_conf": 70,
+      "stopped_conf": 75,
+      "single_conf": 81,
+      "stopped_shift_px": 28,
+      "single_shift_px": 22,
+      "fp_window_s": 180,
+      "first_match_px": 95,
+      "yaw_match_px": 150,
+      "crop_yaw_match_px": 110,
+      "yaw_attempts": 2
+    },
+    "aim": {
+      "zoom_window_s": 1,
+      "zoom_rescan_s": 0.18,
+      "snap_radius_px": 210,
+      "radial_perp_px": 78,
+      "radial_area_ratio": 0.22,
+      "radial_conf": 55,
+      "extended_conf": 70,
+      "zoom_hint_conf": 55,
+      "zoom_lock_coverage": 0.68,
+      "zoom_lock_transitions": 10,
+      "zoom_lock_distance_px": 95,
+      "zoom_hint_distance_px": 38,
+      "zoom_hint_coverage": 0.78,
+      "zoom_hint_transitions": 8
+    },
+    "patrol": {
+      "stable_heading_deg": 13,
+      "resume_ticks": 2,
+      "soft_brake_ticks": 3,
+      "retry_no_glow_s": 1.5
+    },
+    "pier": {
+      "entry_inliers": 12,
+      "align_inliers": 11,
+      "pose_timeout_s": 11,
+      "return_cap_s": 4.5
+    }
+  },
+  "environments": {
+    "day_bright": {
+      "meta": {
+        "label": "晴朗白天",
+        "status": "R2",
+        "locked": true,
+        "notes": "保留 R2 白天基线。维护其他桶时不要改这里。"
+      },
+      "red_line": {},
+      "fish_detect": {},
+      "verify": {
+        "fast_enabled": true
+      },
+      "aim": {},
+      "patrol": {},
+      "pier": {}
+    },
+    "day_overcast": {
+      "meta": {
+        "label": "阴天 / 柔光白天",
+        "status": "R2",
+        "locked": true,
+        "notes": "停步复用要求两帧均达 82 分，另一路仍为 81 分。"
+      },
+      "red_line": {},
+      "fish_detect": {},
+      "verify": {
+        "fast_enabled": true,
+        "stopped_conf": 82
+      },
+      "aim": {},
+      "patrol": {},
+      "pier": {}
+    },
+    "day_rain": {
+      "meta": {
+        "label": "白天降雨",
+        "status": "P3",
+        "locked": false,
+        "notes": "独立标定，保持多视角验证。"
+      },
+      "red_line": {
+        "warm_redness_min": 42,
+        "ridge_confirm_frames": 3,
+        "high_vivid_hsv": [166, 110, 140, 179, 255, 255],
+        "pure_vivid_hsv": [0, 130, 150, 2, 255, 255],
+        "warm_vivid_hsv": [3, 140, 175, 8, 255, 255],
+        "ridge_hsv": [0, 72, 145, 10, 255, 255],
+        "ridge_core_hsv": [0, 80, 145, 8, 255, 255]
+      },
+      "fish_detect": {
+        "dark_reference_v": 140,
+        "primary_g_drop": 8.5,
+        "day_v_drop": 17,
+        "rain_confirm_frames": 2,
+        "rain_radius_px": 32
+      },
+      "verify": {
+        "fast_enabled": false,
+        "stopped_conf": 82
+      },
+      "aim": {},
+      "patrol": {},
+      "pier": {}
+    },
+    "day_snow": {
+      "meta": {
+        "label": "白天降雪",
+        "status": "P3",
+        "locked": false,
+        "notes": "独立标定，保持多视角验证。"
+      },
+      "red_line": {
+        "warm_redness_min": 42,
+        "high_vivid_hsv": [166, 110, 140, 179, 255, 255],
+        "pure_vivid_hsv": [0, 130, 150, 2, 255, 255],
+        "warm_vivid_hsv": [3, 140, 175, 8, 255, 255],
+        "ridge_hsv": [0, 72, 145, 10, 255, 255],
+        "ridge_core_hsv": [0, 80, 145, 8, 255, 255]
+      },
+      "fish_detect": {
+        "dark_reference_v": 140,
+        "primary_g_drop": 8.8,
+        "day_v_drop": 16,
+        "gold_v_boost": 28
+      },
+      "verify": {
+        "fast_enabled": false,
+        "stopped_conf": 82
+      },
+      "aim": {},
+      "patrol": {},
+      "pier": {}
+    },
+    "sunset_warm": {
+      "meta": {
+        "label": "日出 / 黄昏暖光",
+        "status": "P3",
+        "locked": false,
+        "notes": "独立标定，保持多视角验证。"
+      },
+      "red_line": {
+        "high_vivid_hsv": [166, 110, 122, 179, 255, 255],
+        "pure_vivid_hsv": [0, 126, 125, 2, 255, 255],
+        "warm_redness_min": 49,
+        "flank_ratio_max": 0.15,
+        "ridge_hsv": [0, 78, 122, 10, 255, 255],
+        "ridge_core_hsv": [0, 90, 122, 8, 255, 255],
+        "ridge_tophat_min": 34,
+        "ridge_delta_min": 43
+      },
+      "fish_detect": {
+        "dark_reference_v": 112.0,
+        "primary_g_drop": 7.4,
+        "day_v_drop": 10.0,
+        "dusk_rb_min": 0.43,
+        "dusk_s_boost": 14.0
+      },
+      "verify": {
+        "fast_enabled": false
+      },
+      "aim": {},
+      "patrol": {},
+      "pier": {}
+    },
+    "night_bright": {
+      "meta": {
+        "label": "亮夜 / 月光",
+        "status": "P3",
+        "locked": false,
+        "notes": "独立标定，保持多视角验证。"
+      },
+      "red_line": {
+        "high_vivid_hsv": [166, 110, 127, 179, 255, 255],
+        "pure_vivid_hsv": [0, 126, 130, 2, 255, 255],
+        "high_aa_hsv": [170, 78, 139, 179, 255, 255],
+        "pure_aa_hsv": [0, 85, 139, 2, 255, 255],
+        "warm_redness_min": 42,
+        "ridge_hsv": [0, 78, 127, 10, 255, 255],
+        "ridge_core_hsv": [0, 90, 127, 8, 255, 255]
+      },
+      "fish_detect": {
+        "dark_reference_v": 106.0,
+        "primary_g_drop": 5.2,
+        "day_v_drop": 9.0,
+        "night_v_max": 109.0,
+        "night_v_boost": 4.0
+      },
+      "verify": {
+        "fast_enabled": false
+      },
+      "aim": {},
+      "patrol": {},
+      "pier": {}
+    },
+    "night_dark": {
+      "meta": {
+        "label": "暗夜",
+        "status": "P3",
+        "locked": false,
+        "notes": "独立标定，保持多视角验证。"
+      },
+      "red_line": {
+        "high_vivid_hsv": [166, 110, 126, 179, 255, 255],
+        "pure_vivid_hsv": [0, 126, 129, 2, 255, 255],
+        "high_aa_hsv": [170, 78, 138, 179, 255, 255],
+        "pure_aa_hsv": [0, 85, 138, 2, 255, 255],
+        "warm_redness_min": 42,
+        "ridge_hsv": [0, 78, 126, 10, 255, 255],
+        "ridge_core_hsv": [0, 90, 126, 8, 255, 255]
+      },
+      "fish_detect": {
+        "dark_reference_v": 88.0,
+        "primary_g_drop": 5.0,
+        "day_v_drop": 9.0,
+        "night_v_max": 86.0,
+        "night_v_boost": 4.0
+      },
+      "verify": {
+        "fast_enabled": false
+      },
+      "aim": {},
+      "patrol": {},
+      "pier": {}
+    }
+  }
+}
