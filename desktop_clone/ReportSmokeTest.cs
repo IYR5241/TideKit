@@ -11,7 +11,7 @@ internal static class ReportSmokeTest
             FishingReportService.GameDay(boundary.AddSeconds(-1)) != "2026-01-01") return 1;
 
         var root = SystemEnvironment.DetectPaths().RootDir;
-        var temp = Directory.CreateTempSubdirectory("StarryCoastReport-");
+        var temp = Directory.CreateTempSubdirectory("TideKitReport-");
         try { return CheckReport(root, temp.FullName); }
         finally { temp.Delete(recursive: true); }
     }

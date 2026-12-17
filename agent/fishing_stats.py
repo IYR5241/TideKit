@@ -475,7 +475,7 @@ def upsert_fishing_session(
     account_key: str = "default",
 ) -> bool:
     """Atomically upsert one fishing session entry and recompute day & lifetime summaries."""
-    if os.environ.get("STARRY_FISHING_STATS") == "0":
+    if os.environ.get("TIDEKIT_FISHING_STATS") == "0":
         return False
 
     path = stats_path(root, account_key)

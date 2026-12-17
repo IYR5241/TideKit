@@ -40,7 +40,7 @@ internal static class Program
 
         if (args.FirstOrDefault() == "--test-config")
         {
-            var dir = Directory.CreateTempSubdirectory("StarryCoastConfig-");
+            var dir = Directory.CreateTempSubdirectory("TideKitConfig-");
             try
             {
                 var template = Path.Combine(SystemEnvironment.DetectPaths().RootDir, "config", "suite_config.example.json");

@@ -52,7 +52,7 @@ def is_maa_foreground() -> bool:
             size = wintypes.DWORD(len(buf))
             if kernel32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size)):
                 name = os.path.basename(buf.value).lower()
-                return name == "starrycoastsuite.exe"
+                return name == "tidekit.exe"
         finally:
             kernel32.CloseHandle(handle)
     except Exception:

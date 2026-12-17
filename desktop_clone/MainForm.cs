@@ -2031,7 +2031,7 @@ internal sealed partial class MainForm : Form
         Guid request = Guid.NewGuid();
         var modeLabel = RunnerProcess.Labels[index];
         var task = RunnerProcess.Tasks[index];
-        string cancelFile = Path.Combine(Path.GetTempPath(), $"starry_autoenter_cancel_{Guid.NewGuid():N}.flag");
+        string cancelFile = Path.Combine(Path.GetTempPath(), $"tidekit_autoenter_cancel_{Guid.NewGuid():N}.flag");
         try
         {
             LogAutoFish($"=== 启动一键{modeLabel}流水线 (HostSession={Process.GetCurrentProcess().SessionId}, Hidden={_hiddenToTray}, WinState={WindowState}, RdpConnected={_rdpClient?.IsConnected == true}) ===");
