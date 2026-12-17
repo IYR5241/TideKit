@@ -86,6 +86,7 @@ internal sealed partial class MainForm : Form
     // One-click full-auto coastal / river / beachcombing pipeline state
     private readonly string? _trigger;
     private bool _autoFishRunning;
+    private bool _userUnlockedDuringPipeline;
     private Task _startup = Task.CompletedTask;
     private string _autoFishBannerText = "";
     private CancellationTokenSource? _autoFishCts;
@@ -161,8 +162,8 @@ internal sealed partial class MainForm : Form
 
         _btnLockInput = MakeToolbarButton("🔓 防误触", BtnNeutral, 82);
         _btnLockInput.Enabled = false;
-        _btnLockInput.Click += (_, _) => SetInputLocked(!_inputLocked);
-        _toolTip.SetToolTip(_btnLockInput, "锁定分身窗口防误触（Ctrl+Alt+L），鼠标划过分身画面不干扰挂机");
+        _btnLockInput.Click += (_, _) => SetInputLocked(!_inputLocked, byUser: true);
+        _toolTip.SetToolTip(_btnLockInput, "锁定/解锁分身窗口防误触（Ctrl+Alt+L）；一键自动步骤执行时默认自动锁屏，可随时手动解锁");
 
         _btnMute = MakeToolbarButton("🔇 静音", BtnNeutral, 68);
         _btnMute.Click += (_, _) => ToggleMute();
@@ -514,7 +515,7 @@ internal sealed partial class MainForm : Form
         menu.Items.Add("一键后台赶海", null, (_, _) => StartTask(2, true));
         menu.Items.Add("安全停止任务 (Ctrl+Alt+K)", null, (_, _) => StopTask());
         menu.Items.Add("切换游戏与分身桌面 (Ctrl+Alt+S)", null, (_, _) => ToggleGameFocusInChild());
-        menu.Items.Add("切换防误触锁 (Ctrl+Alt+L)", null, (_, _) => SetInputLocked(!_inputLocked));
+        menu.Items.Add("切换防误触锁 (Ctrl+Alt+L)", null, (_, _) => SetInputLocked(!_inputLocked, byUser: true));
         menu.Items.Add("🌐 打开 Web 控制台", null, (_, _) => OpenWebDashboard());
 
         _morningCoastalItem = new ToolStripMenuItem("🌊 海岸巡逻钓海鱼", null, (_, _) => SelectMorningAutoTask("fishing_coastal"));
@@ -597,7 +598,7 @@ internal sealed partial class MainForm : Form
             int id = m.WParam.ToInt32();
             if (id == HotkeyToggleLockId && _rdpClient?.IsConnected == true)
             {
-                SetInputLocked(!_inputLocked);
+                SetInputLocked(!_inputLocked, byUser: true);
             }
             else if (id == HotkeyMinimizeId)
             {
@@ -834,10 +835,13 @@ internal sealed partial class MainForm : Form
 
         if (_autoFishRunning)
         {
-            _lockBanner.BackColor = Color.FromArgb(62, 48, 128);
+            _lockBanner.BackColor = _inputLocked ? Color.FromArgb(42, 62, 128) : Color.FromArgb(62, 48, 128);
             _lockBanner.ForeColor = Color.FromArgb(237, 233, 254);
             _lockBanner.Cursor = Cursors.Hand;
-            _lockBanner.Text = $"🚀 {_autoFishBannerText}（点击此横幅可随时取消）";
+            string lockTag = _inputLocked
+                ? "🔒 已防误触锁屏（按 Ctrl+Alt+L 或点「已锁定」可手动解锁）"
+                : "🔓 已手动解锁";
+            _lockBanner.Text = $"🚀 {_autoFishBannerText} · {lockTag}（点击此横幅可取消）";
             _lockBanner.Visible = true;
         }
         else if (_inputLocked)
@@ -910,7 +914,10 @@ internal sealed partial class MainForm : Form
             // Register short-lived official Task Scheduler trigger so Windows
             // launches our elevated --session-agent directly inside the new Child Session.
             string selfExe = Environment.ProcessPath ?? Path.Combine(_paths.RootDir, "TideKit.exe");
-            SessionAgentBootstrap.RegisterTransientTrigger(selfExe, _paths.RootDir, out _);
+            if (!SessionAgentBootstrap.RegisterTransientTrigger(selfExe, _paths.RootDir, out var regErr))
+            {
+                LogAutoFish($"[Bootstrap] 注册瞬态触发器失败：{regErr}");
+            }
 
             rdp.ConnectChildSession(w, h, _muteAudio);
         }
@@ -936,8 +943,13 @@ internal sealed partial class MainForm : Form
         _btnLockInput.Enabled = true;
         _btnLogoff.Enabled = true;
 
+        if (_autoFishRunning && !_userUnlockedDuringPipeline && !_inputLocked)
+        {
+            SetInputLocked(true);
+        }
+
         // If reconnecting to an already-logged-in Child Session (e.g. after standby or exe upgrade),
-        // OnRdpLoginComplete may not fire again -> proactively re-bind (or re-bootstrap) SessionAgent.
+        // OnRdpLoginComplete may not fire again -> proactively launch elevated SessionAgent via Task Scheduler RunEx.
         if (_childSessionId.HasValue)
         {
             uint sid = _childSessionId.Value;
@@ -947,15 +959,16 @@ internal sealed partial class MainForm : Form
                 bool alive = SessionAgent.TrySendCommand(sid, "PING", out _, 350);
                 if (!alive)
                 {
-                    await Task.Delay(900);
+                    await Task.Delay(700);
                     alive = SessionAgent.TrySendCommand(sid, "PING", out _, 350);
                 }
-                if (!alive)
+                if (!alive && SystemEnvironment.HasAnyProcessInSession(sid, "explorer"))
                 {
-                    SystemEnvironment.TryLaunchInSessionViaExplorerToken(
-                        sid, selfExe, "--session-agent", _paths.RootDir,
-                        useElevatedLinkedToken: true, extraEnv: null, out _, out _);
-                    for (int i = 0; i < 8; i++)
+                    if (!SessionAgentBootstrap.LaunchInSession(sid, selfExe, _paths.RootDir, out var err))
+                    {
+                        LogAutoFish($"[OnRdpConnected] RunEx 拉起代理失败：{err}");
+                    }
+                    for (int i = 0; i < 10; i++)
                     {
                         await Task.Delay(350);
                         if (SessionAgent.TrySendCommand(sid, "PING", out _, 300))
@@ -965,10 +978,14 @@ internal sealed partial class MainForm : Form
                         }
                     }
                 }
-                if (alive && _rawBridge is not null &&
-                    SessionAgent.TryGetRawMouseEndpoint(sid, out int port, out uint token, 400))
+                if (alive)
                 {
-                    _rawBridge.SetEndpoint(port, token);
+                    SessionAgentBootstrap.RemoveTransientTrigger();
+                    if (_rawBridge is not null &&
+                        SessionAgent.TryGetRawMouseEndpoint(sid, out int port, out uint token, 400))
+                    {
+                        _rawBridge.SetEndpoint(port, token);
+                    }
                 }
             });
         }
@@ -983,31 +1000,32 @@ internal sealed partial class MainForm : Form
         // Enforce crisp native resolution @ 100% DPI after Explorer finishes desktop init
         Task.Run(async () =>
         {
-            await Task.Delay(1200);
+            await Task.Delay(1000);
             if (!IsDisposed && _rdpClient?.IsConnected == true)
             {
                 BeginInvoke(() => _rdpClient?.UpdateSessionDisplaySize((uint)targetW, (uint)targetH));
             }
-            bool launchedFallback = false;
+            bool launchedViaRunEx = false;
             for (int i = 0; i < 16; i++)
             {
                 var sid = SystemEnvironment.TryGetChildSessionId();
                 if (sid.HasValue && SessionAgent.TrySendCommand(sid.Value, "PING", out _, 300))
                 {
+                    SessionAgentBootstrap.RemoveTransientTrigger();
                     if (_rawBridge is not null && SessionAgent.TryGetRawMouseEndpoint(sid.Value, out int port, out uint token, 400))
                         _rawBridge.SetEndpoint(port, token);
                     break;
                 }
-                if (!launchedFallback && i >= 3 && sid.HasValue && SystemEnvironment.HasAnyProcessInSession(sid.Value, "explorer"))
+                if (!launchedViaRunEx && i >= 2 && sid.HasValue && SystemEnvironment.HasAnyProcessInSession(sid.Value, "explorer"))
                 {
-                    launchedFallback = true;
-                    SystemEnvironment.TryLaunchInSessionViaExplorerToken(
-                        sid.Value, selfExe, "--session-agent", _paths.RootDir,
-                        useElevatedLinkedToken: true, extraEnv: null, out _, out _);
+                    launchedViaRunEx = true;
+                    if (!SessionAgentBootstrap.LaunchInSession(sid.Value, selfExe, _paths.RootDir, out var err))
+                    {
+                        LogAutoFish($"[OnRdpLoginComplete] RunEx 拉起代理失败：{err}");
+                    }
                 }
                 await Task.Delay(400);
             }
-            SessionAgentBootstrap.RemoveTransientTrigger();
         });
         RefreshSessionStatus();
     }
@@ -1015,7 +1033,6 @@ internal sealed partial class MainForm : Form
     private void OnRdpDisconnected(int reason)
     {
         _disconnectTcs?.TrySetResult(reason);
-        SessionAgentBootstrap.RemoveTransientTrigger();
         ReleaseCursorConfinement(clearInteraction: true);
         _rawBridge?.ClearEndpoint();
         SetInputLocked(false);
@@ -1339,8 +1356,12 @@ internal sealed partial class MainForm : Form
         return true;
     }
 
-    private void SetInputLocked(bool locked)
+    private void SetInputLocked(bool locked, bool byUser = false)
     {
+        if (byUser && _autoFishRunning)
+        {
+            _userUnlockedDuringPipeline = !locked;
+        }
         _inputLocked = locked;
         if (locked)
         {
@@ -1873,6 +1894,7 @@ internal sealed partial class MainForm : Form
     private async Task RunAutoFishPipelineAsync(int index, bool hide, CancellationToken ct)
     {
         _autoFishRunning = true;
+        _userUnlockedDuringPipeline = false;
         uint sid = 0;
         bool entering = false, pendingStart = false;
         Guid request = Guid.NewGuid();
@@ -1891,17 +1913,22 @@ internal sealed partial class MainForm : Form
                 await Task.Delay(350, ct);
             }
 
-            // Step 1/5: Ensure Child Session is connected & SessionAgent is ready (with 1 automatic reconnect retry after Hibernate resume)
+            // Step 1/5: Ensure Child Session is connected & SessionAgent is ready (auto-lock input during automated steps)
             SetAutoFishStage($"一键{modeLabel} [1/5]：正在连接桌面分身并等待分身就绪...");
             if (_rdpClient?.IsConnected != true || _needsReconnectAfterResume)
             {
                 _needsReconnectAfterResume = false;
                 ConnectOrReconnect();
             }
+            else if (!_userUnlockedDuringPipeline && !_inputLocked)
+            {
+                SetInputLocked(true);
+            }
 
             bool agentReady = false;
             bool logonPromptDetected = false;
-            bool fallbackAgentLaunched = false;
+            int agentLaunchAttempts = 0;
+            DateTime lastAgentLaunchUtc = DateTime.MinValue;
             bool retriedReconnect = false;
             DateTime? explorerSeenUtc = null;
             DateTime step1StartUtc = DateTime.UtcNow;
@@ -1918,6 +1945,7 @@ internal sealed partial class MainForm : Form
                     if (ok)
                     {
                         agentReady = true;
+                        SessionAgentBootstrap.RemoveTransientTrigger();
                         break;
                     }
 
@@ -1929,7 +1957,8 @@ internal sealed partial class MainForm : Form
                         {
                             logonPromptDetected = true;
                             connectDeadline = DateTime.UtcNow.AddSeconds(180);
-                            LogAutoFish($"分身 Session {sid} 停在 LogonUI 登录页，已将等待放宽至 180 秒。");
+                            if (_inputLocked) SetInputLocked(false); // Temporarily unlock so user can type Windows password
+                            LogAutoFish($"分身 Session {sid} 停在 LogonUI 登录页，已自动解锁并放宽等待至 180 秒。");
                             SetAutoFishStage($"一键{modeLabel} [1/5]：分身需验证开机密码（请点画面「确定」输入本机密码，登录后将自动继续启动）");
                         }
                     }
@@ -1939,16 +1968,30 @@ internal sealed partial class MainForm : Form
                         {
                             logonPromptDetected = false;
                             connectDeadline = DateTime.UtcNow.AddSeconds(25);
+                            if (!_userUnlockedDuringPipeline && !_inputLocked) SetInputLocked(true);
                             SetAutoFishStage($"一键{modeLabel} [1/5]：分身已登录成功，正在唤醒分身内置代理...");
                         }
-                        explorerSeenUtc ??= DateTime.UtcNow;
-                        if (!fallbackAgentLaunched && (DateTime.UtcNow - explorerSeenUtc.Value).TotalSeconds >= 2.0)
+                        else if (!_userUnlockedDuringPipeline && !_inputLocked)
                         {
-                            fallbackAgentLaunched = true;
-                            LogAutoFish($"分身 Session {sid} 已有 explorer.exe 但代理未应答，主动注入 --session-agent。");
-                            await Task.Run(() => SystemEnvironment.TryLaunchInSessionViaExplorerToken(
-                                sid, selfExe, "--session-agent", _paths.RootDir,
-                                useElevatedLinkedToken: true, extraEnv: null, out _, out _), ct);
+                            SetInputLocked(true);
+                        }
+                        explorerSeenUtc ??= DateTime.UtcNow;
+                        bool shouldLaunch = agentLaunchAttempts < 3
+                            && (DateTime.UtcNow - explorerSeenUtc.Value).TotalSeconds >= 0.5
+                            && (DateTime.UtcNow - lastAgentLaunchUtc).TotalSeconds >= 4.0;
+                        if (shouldLaunch)
+                        {
+                            agentLaunchAttempts++;
+                            lastAgentLaunchUtc = DateTime.UtcNow;
+                            LogAutoFish($"分身 Session {sid} 已有 explorer.exe 但代理未应答，第 {agentLaunchAttempts} 次通过 Task Scheduler RunEx 拉起提权 --session-agent。");
+                            var (bootOk, bootErr) = await Task.Run(() =>
+                            {
+                                bool res = SessionAgentBootstrap.LaunchInSession(sid, selfExe, _paths.RootDir, out var err);
+                                return (res, err);
+                            }, ct);
+                            LogAutoFish(bootOk
+                                ? $"[Bootstrap] 已向 Session {sid} 派发 --session-agent，等待管道响应。"
+                                : $"[Bootstrap] RunEx 拉起失败：{bootErr}");
                         }
                     }
                 }
@@ -1972,10 +2015,19 @@ internal sealed partial class MainForm : Form
                 return;
             }
             LogAutoFish($"[1/5] 分身 Session {sid} 与内置代理就绪。");
+            if (!_userUnlockedDuringPipeline && !_inputLocked)
+            {
+                SetInputLocked(true);
+            }
 
             // Give fresh Child Session Explorer a brief moment to settle
-            await Task.Delay(1200, ct);
-            if (!SessionAgent.TrySendCommand(sid, "TASK_STATE", out var state, 1400))
+            await Task.Delay(800, ct);
+            var (taskStateOk, state) = await Task.Run(() =>
+            {
+                bool ok = SessionAgent.TrySendCommand(sid, "TASK_STATE", out var resp, 1600);
+                return (ok, resp);
+            }, ct);
+            if (!taskStateOk)
             {
                 _taskLog.Text = "无法查询分身代理任务状态，请重试";
                 return;
@@ -2113,7 +2165,10 @@ internal sealed partial class MainForm : Form
                         else if (statusResp.Contains("STAGE=UPDATE_DIALOG", StringComparison.Ordinal))
                             SetAutoFishStage($"一键{modeLabel} [3/5]：检测到资源更新/确认弹窗，正在自动处理...");
                         else if (statusResp.Contains("STAGE=NEED_LOGIN", StringComparison.Ordinal))
-                            SetAutoFishStage($"一键{modeLabel} [3/5]：检测到账号扫码/密码登录弹窗，请手动登录，登录后将自动继续...");
+                        {
+                            if (_inputLocked) SetInputLocked(false); // Auto-unlock so user can scan QR / type password
+                            SetAutoFishStage($"一键{modeLabel} [3/5]：检测到账号扫码/密码登录弹窗，已自动解锁，请手动登录，登录后将自动继续...");
+                        }
                         else if (statusResp.Contains("CLICK=1", StringComparison.Ordinal))
                             SetAutoFishStage($"一键{modeLabel} [3/5]：已自动点击第 1 次（开始游戏），等待「进入游戏」...");
                         else if (statusResp.Contains("CLICK=2", StringComparison.Ordinal))

@@ -3,9 +3,12 @@ using System.Security.Principal;
 namespace TideKit;
 
 /// <summary>
-/// Registers a short-lived Windows Task Scheduler SessionStateChange (RemoteConnect) task
-/// using the official Schedule.Service COM API so Windows natively launches our elevated
-/// --session-agent directly inside the newly connected Child Session, then deletes the task.
+/// Launches our elevated --session-agent directly inside a Child Session via the official Windows
+/// Task Scheduler 2.0 COM API (Schedule.Service):
+///   1) RegisterTransientTrigger: arms Logon + RemoteConnect triggers before RDP connects.
+///   2) LaunchInSession: invokes IRegisteredTask.RunEx(..., TASK_RUN_USE_SESSION_ID=4, targetSessionId)
+///      so Task Scheduler (SYSTEM) spawns the elevated agent immediately inside an already-active
+///      Child Session without hitting Win32 ERROR 1346 (TokenLinkedToken identification level).
 /// </summary>
 internal static class SessionAgentBootstrap
 {
@@ -20,9 +23,54 @@ internal static class SessionAgentBootstrap
     private const int TASK_RUNLEVEL_HIGHEST = 1;
     private const int TASK_CREATE_OR_UPDATE = 6;
     private const int TASK_INSTANCES_PARALLEL = 0;
+    private const int TASK_RUN_USE_SESSION_ID = 4;
+
+    private static readonly object _sync = new();
 
     public static bool RegisterTransientTrigger(string exePath, string workDir, out string error)
     {
+        lock (_sync)
+        {
+            return RegisterTaskLocked(exePath, workDir, includeEventTriggers: true, out _, out error);
+        }
+    }
+
+    public static bool LaunchInSession(uint targetSessionId, string exePath, string workDir, out string error)
+    {
+        lock (_sync)
+        {
+            error = string.Empty;
+            if (targetSessionId == 0 || targetSessionId == 0xFFFFFFFFu)
+            {
+                error = $"无效的目标会话 ID: {targetSessionId}";
+                return false;
+            }
+            try
+            {
+                if (!RegisterTaskLocked(exePath, workDir, includeEventTriggers: false, out dynamic? regTask, out error)
+                    || regTask is null)
+                {
+                    return false;
+                }
+                regTask.RunEx(null, TASK_RUN_USE_SESSION_ID, (int)targetSessionId, null);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = $"RunEx(Session {targetSessionId}) 失败：{ex.Message}";
+                return false;
+            }
+        }
+    }
+
+    private static bool RegisterTaskLocked(
+        string exePath,
+        string workDir,
+        bool includeEventTriggers,
+        out dynamic? registeredTask,
+        out string error)
+    {
+        registeredTask = null;
         error = string.Empty;
         try
         {
@@ -54,21 +102,24 @@ internal static class SessionAgentBootstrap
             taskDef.Settings.MultipleInstances = TASK_INSTANCES_PARALLEL;
             taskDef.Settings.AllowDemandStart = true;
 
-            dynamic logonTrigger = taskDef.Triggers.Create(TASK_TRIGGER_LOGON);
-            logonTrigger.UserId = userId;
-            logonTrigger.Enabled = true;
+            if (includeEventTriggers)
+            {
+                dynamic logonTrigger = taskDef.Triggers.Create(TASK_TRIGGER_LOGON);
+                logonTrigger.UserId = userId;
+                logonTrigger.Enabled = true;
 
-            dynamic trigger = taskDef.Triggers.Create(TASK_TRIGGER_SESSION_STATE_CHANGE);
-            trigger.StateChange = TASK_SESSION_REMOTE_CONNECT;
-            trigger.UserId = userId;
-            trigger.Enabled = true;
+                dynamic trigger = taskDef.Triggers.Create(TASK_TRIGGER_SESSION_STATE_CHANGE);
+                trigger.StateChange = TASK_SESSION_REMOTE_CONNECT;
+                trigger.UserId = userId;
+                trigger.Enabled = true;
+            }
 
             dynamic action = taskDef.Actions.Create(TASK_ACTION_EXEC);
             action.Path = exePath;
             action.Arguments = "--session-agent";
             action.WorkingDirectory = workDir;
 
-            rootFolder.RegisterTaskDefinition(
+            registeredTask = rootFolder.RegisterTaskDefinition(
                 TaskName,
                 taskDef,
                 TASK_CREATE_OR_UPDATE,
@@ -88,17 +139,20 @@ internal static class SessionAgentBootstrap
 
     public static void RemoveTransientTrigger()
     {
-        try
+        lock (_sync)
         {
-            var schedulerType = Type.GetTypeFromProgID("Schedule.Service");
-            if (schedulerType is null) return;
-            dynamic service = Activator.CreateInstance(schedulerType)!;
-            service.Connect();
-            dynamic rootFolder = service.GetFolder(@"\");
-            rootFolder.DeleteTask(TaskName, 0);
-        }
-        catch
-        {
+            try
+            {
+                var schedulerType = Type.GetTypeFromProgID("Schedule.Service");
+                if (schedulerType is null) return;
+                dynamic service = Activator.CreateInstance(schedulerType)!;
+                service.Connect();
+                dynamic rootFolder = service.GetFolder(@"\");
+                rootFolder.DeleteTask(TaskName, 0);
+            }
+            catch
+            {
+            }
         }
     }
 }
