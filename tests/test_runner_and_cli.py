@@ -111,6 +111,38 @@ class RunnerTests(unittest.TestCase):
             status.emit("stopped")
         self.assertEqual(json.loads(path.read_bytes())["state"], "stopped")
 
+    def test_batch_launchers_crlf_and_dryrun(self):
+        launchers = {
+            "一键后台钓海鱼.bat": "--auto-coastal-fish",
+            "一键后台钓河鱼.bat": "--auto-river-fish",
+            "一键后台赶海.bat": "--auto-beachcombing",
+            "查看今日产物日报.bat": "--show-report",
+        }
+        for name, flag in launchers.items():
+            with self.subTest(launcher=name):
+                raw = (ROOT / name).read_bytes()
+                self.assertFalse(raw.startswith(b"\xef\xbb\xbf"), f"{name} must not have UTF-8 BOM")
+                self.assertIn(b"\r\n", raw, f"{name} must use CRLF")
+                self.assertNotIn(b"\n", raw.replace(b"\r\n", b""), f"{name} contains bare LF")
+                if os.name == "nt":
+                    copy = self.temp / name
+                    copy.write_bytes(raw)
+                    (self.temp / "TideKit.exe").write_bytes(b"")
+                    env = dict(os.environ, TIDEKIT_DRYRUN="1")
+                    res = subprocess.run(
+                        ["cmd.exe", "/d", "/c", str(copy)],
+                        cwd=self.temp,
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        errors="replace",
+                        timeout=15,
+                    )
+                    self.assertEqual(res.returncode, 0, res.stderr)
+                    self.assertEqual(res.stderr.strip(), "")
+                    self.assertIn(flag, res.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
